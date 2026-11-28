@@ -674,7 +674,9 @@ function FichaCliente({ d, cargando }: { d: ClienteResp | null; cargando: boolea
         {lineas.length === 0 ? (
           <EmptyState title="Sin compras por línea en el año" />
         ) : (
-          <TablaLineas lineas={lineas} meses={meses} total={d.totalLineas} />
+          <div className="overflow-x-auto">
+            <TablaLineas lineas={lineas} meses={meses} total={d.totalLineas} />
+          </div>
         )}
         {lineas.length > 0 && (
           <div className="border-t border-line px-4 py-3 text-xs text-ink-faint">
