@@ -429,8 +429,12 @@ function ParetoZonas({ data, urlBase }: { data: ClientesPorZona; urlBase: string
                 <Th>#</Th>
                 <Th>Cliente</Th>
                 <Th align="right">Venta neta</Th>
-                <Th align="right">% zona</Th>
-                <Th align="right">% acum.</Th>
+                <Th align="right">
+                  <span title="Qué parte de la venta de la zona compró este cliente">% zona</span>
+                </Th>
+                <Th align="right">
+                  <span title="Suma del % zona de este cliente y de todos los que están por encima en la lista">% acum.</span>
+                </Th>
                 {porMes &&
                   meses.map((m) => (
                     <Th key={m} align="right">
@@ -453,7 +457,7 @@ function ParetoZonas({ data, urlBase }: { data: ClientesPorZona; urlBase: string
                       {i + 1}
                     </td>
                     <td className="px-4 py-2">
-                      <div className={`max-w-[18rem] truncate ${en80 ? 'text-ink' : 'text-ink-muted'}`} title={`${c.nombre} · ${c.nit}`}>
+                      <div className={`min-w-[10rem] max-w-[18rem] break-words ${en80 ? 'text-ink' : 'text-ink-muted'}`} title={`${c.nombre} · ${c.nit}`}>
                         {c.nombre}
                       </div>
                     </td>

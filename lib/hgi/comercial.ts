@@ -122,3 +122,42 @@ export function detalleZona(z: ClientesPorZona | undefined, zona: string) {
   if (!z) return { meses: [], zona: null };
   return { meses: z.meses, zona: z.zonas.find((x) => x.zona === zona) ?? z.zonas[0] ?? null };
 }
+
+/**
+ * Venta de la zona mes a mes: suma de la compra por mes de sus clientes.
+ * Es lo que el comercial mira para saber cómo va (Σ meses = venta de la zona).
+ */
+export function ventaPorMes(clientes: Array<{ porMes: number[] }>, nMeses: number): number[] {
+  const out = new Array<number>(nMeses).fill(0);
+  for (const c of clientes) c.porMes.forEach((v, i) => (out[i] += v));
+  return out;
+}
+
+/** Caída a partir de la cual un cliente se marca como "baja" (−30 %). */
+export const UMBRAL_BAJA = -0.3;
+
+export interface Tendencia {
+  /** Índice (en `meses`) del último mes cerrado que se compara. */
+  mes: number;
+  ultimo: number;
+  /** Promedio de hasta 3 meses cerrados anteriores. */
+  promedio: number;
+  /** (último − promedio) / promedio. */
+  variacion: number;
+  baja: boolean;
+}
+
+/**
+ * Tendencia de un cliente para rastrear a los que bajan compras: último mes
+ * CERRADO contra el promedio de los (hasta) 3 meses anteriores. El mes en curso
+ * va a medias y no se compara. Sin base (promedio ≤ 0) → null.
+ */
+export function tendencia(porMes: number[], mesEnCurso: boolean): Tendencia | null {
+  const ult = porMes.length - (mesEnCurso ? 2 : 1);
+  if (ult < 1) return null;
+  const previos = porMes.slice(Math.max(0, ult - 3), ult);
+  const promedio = previos.reduce((s, v) => s + v, 0) / previos.length;
+  if (promedio <= 0) return null;
+  const variacion = (porMes[ult] - promedio) / promedio;
+  return { mes: ult, ultimo: porMes[ult], promedio, variacion, baja: variacion <= UMBRAL_BAJA };
+}

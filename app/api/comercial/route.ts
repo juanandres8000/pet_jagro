@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readAnio, readClienteLineaAnio } from '@/lib/hgi/ventasMensualStore';
 import { hoyColombia } from '@/lib/hgi/ventas';
-import { clientesPorZona, resumenZonas, detalleZona } from '@/lib/hgi/comercial';
+import { clientesPorZona, resumenZonas, detalleZona, ventaPorMes, tendencia } from '@/lib/hgi/comercial';
 import { ZONA_TODAS, ordenZona } from '@/lib/hgi/zonas';
 
 export const runtime = 'nodejs';
@@ -14,7 +14,9 @@ export const maxDuration = 30;
  *
  *  - parte=zonas (default)   → resumen por zona: "Todas las zonas", Zona 1..N y
  *                              "Sin zona". Mismo cálculo que el pareto de Gerencia.
- *  - parte=zona&zona=…       → pareto de clientes de esa zona, con compra por mes.
+ *  - parte=zona&zona=…       → pareto de clientes de esa zona, con compra por mes,
+ *                              la venta de la zona por mes y la tendencia de cada
+ *                              cliente (último mes cerrado vs. 3 anteriores).
  *  - parte=cliente&nit=…     → un cliente: compras por mes (de por_zona, el mismo
  *                              dato del pareto) y línea × año (de por_cliente_linea,
  *                              migración 011), uniendo los meses del año.
@@ -121,7 +123,14 @@ export async function GET(req: Request) {
 
     const { anio, zonas, corte } = await periodo(hoy);
     if (parte === 'zona') {
-      return NextResponse.json({ ok: true, anio, corte, zonaDetalle: detalleZona(zonas, sp.get('zona') ?? '') });
+      const d = detalleZona(zonas, sp.get('zona') ?? '');
+      // El último mes de la lista es siempre el mes en curso (va a medias).
+      const zona = d.zona && {
+        ...d.zona,
+        porMes: ventaPorMes(d.zona.clientes, d.meses.length),
+        clientes: d.zona.clientes.map((c) => ({ ...c, tendencia: tendencia(c.porMes, true) })),
+      };
+      return NextResponse.json({ ok: true, anio, corte, zonaDetalle: { meses: d.meses, zona } });
     }
     const avisos = zonas.mesesSinDato.length ? [`Sin datos de zona para ${zonas.mesesSinDato.join(', ')}.`] : [];
     return NextResponse.json({ ok: true, anio, corte, ...resumenZonas(zonas), avisos });
