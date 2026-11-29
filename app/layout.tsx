@@ -21,6 +21,9 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "J Agro - Sistema de Picking",
   description: "Sistema de picking y trazabilidad para gestión de pedidos de J Agro",
+  applicationName: "J Agro",
+  // iPhone/iPad: al agregarla a la pantalla de inicio abre como app, con este nombre e ícono.
+  appleWebApp: { capable: true, title: "J Agro", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -28,7 +31,12 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
+  themeColor: "#1E4D3B",
 };
+
+/** Guarda el evento de instalación si llega antes de que React hidrate (lo usa components/InstalarApp.tsx). */
+const capturarInstalacion =
+  "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__jagroInstall=e;});";
 
 export default function RootLayout({
   children,
@@ -38,6 +46,7 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${inter.variable} ${fraunces.variable}`}>
       <body className="font-sans">
+        <script dangerouslySetInnerHTML={{ __html: capturarInstalacion }} />
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

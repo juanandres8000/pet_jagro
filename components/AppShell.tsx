@@ -1,5 +1,6 @@
 'use client';
 
+import { InstalarApp } from '@/components/InstalarApp';
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -164,6 +165,9 @@ export default function AppShell({ initialTab = 'gerencia' }: { initialTab?: Tab
         </nav>
 
         <div className="border-t border-line px-6 py-4">
+          <div className="mb-4">
+            <InstalarApp variante="menu" />
+          </div>
           <p className="truncate text-sm font-medium text-ink" title={usuario?.email}>
             {usuario?.email || 'Sesión activa'}
           </p>
@@ -205,7 +209,10 @@ export default function AppShell({ initialTab = 'gerencia' }: { initialTab?: Tab
             <Image src="/jotagro-logo.png" alt="J Agro" width={32} height={21} className="object-contain" />
             <span className="font-serif text-base font-semibold text-ink">J Agro</span>
           </div>
-          <InactivityCountdown />
+          <div className="flex items-center gap-2">
+            <InstalarApp variante="barra" />
+            <InactivityCountdown />
+          </div>
         </div>
 
         <div className="flex-1 px-4 py-8 sm:px-8 lg:px-12">
