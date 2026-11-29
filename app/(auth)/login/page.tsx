@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { JumpLightSplit } from '@/components/jumplight/split';
 import { LoginForm } from './LoginForm';
+import { InstalarApp } from '@/components/InstalarApp';
 
 export const metadata: Metadata = {
   title: 'Ingresar · Pet Jagro',
@@ -27,6 +28,9 @@ export default function LoginPage({ searchParams }: { searchParams: { next?: str
         </p>
       )}
       <LoginForm next={next} />
+      <div className="mt-6 flex justify-center">
+        <InstalarApp variante="enlace" />
+      </div>
     </JumpLightSplit>
   );
 }
