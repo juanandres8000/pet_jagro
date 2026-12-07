@@ -138,6 +138,15 @@ export default function ConciliadorView() {
                     Abrir el conciliador
                   </a>
                 )}
+                {zona && (
+                  // Portal de pagos de los clientes (vista previa con la clave 1127 hasta que se abra).
+                  <a
+                    href="/conciliador/clientes"
+                    className="rounded border border-accent px-4 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
+                  >
+                    Portal de pagos
+                  </a>
+                )}
                 <Button variant="secondary" onClick={cerrar}>
                   Cerrar acceso
                 </Button>
