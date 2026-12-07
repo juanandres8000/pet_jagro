@@ -49,13 +49,13 @@ export const ETAPAS: Etapa[] = [
     nombre: "Interfaz y despliegue",
     loops: "35–40",
     estado: "en_curso",
-    nota: "Sesión y roles con separación de funciones; bandeja de excepciones con acciones a prueba de doble clic (local). Faltan tablero del día y esta pestaña",
+    nota: "Sesión y roles, bandeja, tablero del día, estado de cuenta, multi-zona (PR #11) y pipeline programado listos en local; seguridad revisada (Next 16). Falta desplegar: permisos de Vercel y visto bueno de Andrés (L08)",
   },
   {
     nombre: "Operación",
     loops: "41–46",
-    estado: "pendiente",
-    nota: "Alertas, cierre de mes, manuales y piloto",
+    estado: "en_curso",
+    nota: "Alertas probadas provocando su causa, auditoría de cierre de mes, rendimiento (pipeline diario 1,5 s) y manuales listos. Falta el piloto de dos semanas con cartera",
   },
   {
     nombre: "Ampliación",
