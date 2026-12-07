@@ -48,8 +48,8 @@ export const ETAPAS: Etapa[] = [
   {
     nombre: "Interfaz y despliegue",
     loops: "35–40",
-    estado: "pendiente",
-    nota: "Bandeja, tablero del día y esta pestaña",
+    estado: "en_curso",
+    nota: "Sesión y roles con separación de funciones; bandeja de excepciones con acciones a prueba de doble clic (local). Faltan tablero del día y esta pestaña",
   },
   {
     nombre: "Operación",
