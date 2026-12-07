@@ -18,7 +18,7 @@ import { updateSession } from '@/lib/supabase/middleware';
  */
 const esRefreshHgi = (path: string) => path === '/api/hgi/refresh' || path.startsWith('/api/hgi/refresh/');
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // Ni siquiera se refresca sesión: los crons no traen cookies.
   if (esRefreshHgi(pathname)) return NextResponse.next();

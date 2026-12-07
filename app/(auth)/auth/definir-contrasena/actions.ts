@@ -19,7 +19,7 @@ export async function definirContrasena(_prev: DefinirState, formData: FormData)
   if (new TextEncoder().encode(password).length > MAXIMO) return { error: `La contraseña no puede superar ${MAXIMO} caracteres.` };
   if (password !== confirmar) return { error: 'Las contraseñas no coinciden.' };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

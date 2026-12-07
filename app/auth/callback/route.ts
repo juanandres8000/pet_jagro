@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   const tokenHash = searchParams.get('token_hash');
   const type = searchParams.get('type');
 
-  const supabase = createClient();
+  const supabase = await createClient();
   let ok = false;
   if (tokenHash && type) {
     const { error } = await supabase.auth.verifyOtp({ type: type as EmailOtpType, token_hash: tokenHash });

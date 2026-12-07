@@ -25,7 +25,7 @@ export async function cambiarContrasena(_prev: CambiarState, formData: FormData)
 
   if (!actual || !nueva || !confirmar) return { error: 'Complete los tres campos.', ok: false };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

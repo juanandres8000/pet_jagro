@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 /** Cambio de contraseña del usuario con sesión. El middleware y app/(app)/layout ya exigen sesión. */
 export default async function CambiarContrasenaPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

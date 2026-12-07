@@ -3,7 +3,7 @@ import { puedeRegistrarPagos } from './permisos';
 
 /** Correo de la sesión actual (null sin sesión) y si puede registrar pagos. */
 export async function sesionPagos(): Promise<{ email: string | null; puedeRegistrar: boolean }> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
