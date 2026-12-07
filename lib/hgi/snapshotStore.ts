@@ -15,6 +15,8 @@ const ESCRITURA_MS = 60_000;
  */
 
 export type Dataset = 'catalog' | 'clients' | 'pedidos' | 'cartera' | 'ventas' | 'recaudo' | 'clases';
+/** Datasets que no tienen builder propio: los escribe otro build con las mismas filas (p. ej. cartera_docs). */
+export type DatasetDerivado = 'cartera_docs';
 
 export interface Snapshot<T> {
   data: T[];
@@ -57,7 +59,7 @@ async function crearTabla(): Promise<void> {
 }
 
 /** Lee el snapshot de un dataset. Devuelve null si no hay datos guardados. */
-export async function readSnapshot<T>(dataset: Dataset): Promise<Snapshot<T> | null> {
+export async function readSnapshot<T>(dataset: Dataset | DatasetDerivado): Promise<Snapshot<T> | null> {
   await ensureSnapshotTable();
   const sql = getDb();
   // postgres.js decodifica timestamptz a Date (el driver de Neon devolvía string).
@@ -130,7 +132,7 @@ export function ratioMinimo(): number {
  * `__test_<algo>`, nunca contra uno real. Ver CLAUDE.md § "Regla dura".
  */
 export async function writeSnapshot<T>(
-  dataset: Dataset,
+  dataset: Dataset | DatasetDerivado,
   data: T[],
   sourceCounts: Record<string, unknown>,
 ): Promise<Date | null> {
