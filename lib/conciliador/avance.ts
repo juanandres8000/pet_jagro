@@ -17,8 +17,8 @@ export const ACTUALIZADO = '2026-12-06';
 export const ETAPAS: Etapa[] = [
   { nombre: 'Cimientos', loops: '01–06', estado: 'hecho', nota: 'Repo, reglas, calidad automática, base local y modelo de amenazas' },
   { nombre: 'Base de datos', loops: '07–11', estado: 'hecho', nota: 'Esquema, roles, copia de recibos, frescura y consultas: listo en local; producción espera visto bueno de Andrés' },
-  { nombre: 'Bancolombia y Davivienda', loops: '12–19', estado: 'en_curso', nota: 'Ingesta idempotente, canales, identidad, duplicados y carga' },
-  { nombre: 'Wompi, Plink y egresos', loops: '20–23', estado: 'espera', nota: 'Contra simulador; llave Wompi y tarifas pendientes' },
+  { nombre: 'Bancolombia y Davivienda', loops: '12–19', estado: 'hecho', nota: 'CSV, consulta con referencias del pagador, extracto Davivienda (agosto cuadra al centavo), duplicados y pantalla de carga: listo en local' },
+  { nombre: 'Wompi, Plink y egresos', loops: '20–23', estado: 'en_curso', nota: 'Contra simulador; llave Wompi y tarifas pendientes' },
   { nombre: 'Motor de cruces', loops: '24–34', estado: 'pendiente', nota: 'Reglas R1–R10 y backtest de septiembre' },
   { nombre: 'Interfaz y despliegue', loops: '35–40', estado: 'pendiente', nota: 'Bandeja, tablero del día y esta pestaña' },
   { nombre: 'Operación', loops: '41–46', estado: 'pendiente', nota: 'Alertas, cierre de mes, manuales y piloto' },
