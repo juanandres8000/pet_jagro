@@ -9,6 +9,7 @@ import {
   claveValida,
   firmaAcceso,
 } from '@/lib/conciliador/acceso';
+import { urlZona } from '@/lib/conciliador/zona.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic';
 /**
  * Candado temporal de la pestaña «Conciliador» (lib/conciliador/acceso.ts).
  *
- *   GET    → { ok, abierto }        ¿este usuario ya puso la clave?
+ *   GET    → { ok, abierto, zona }  ¿este usuario ya puso la clave? ¿ya está desplegada la zona?
  *   POST   { clave } → { ok, abierto }   abre (cookie httpOnly 12 h)
  *   DELETE → { ok, abierto: false }      vuelve a cerrar
  *
@@ -33,7 +34,7 @@ export async function GET() {
   const id = await usuarioId();
   if (!id) return NextResponse.json({ ok: false, mensaje: 'Sin sesión' }, { status: 401 });
   const abierto = accesoVigente(cookies().get(COOKIE_ACCESO)?.value, id, claveConciliador());
-  return NextResponse.json({ ok: true, abierto });
+  return NextResponse.json({ ok: true, abierto, zona: urlZona() !== null });
 }
 
 export async function POST(req: Request) {

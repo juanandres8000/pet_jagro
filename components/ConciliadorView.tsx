@@ -7,7 +7,8 @@ import { ACTUALIZADO, ETAPAS, type EstadoEtapa } from '@/lib/conciliador/avance'
 /**
  * Pestaña «Conciliador»: visible para todos con el aviso de obra. El contenido
  * sólo se abre con la clave (la valida /api/conciliador/acceso en el servidor).
- * El conciliador real vive en otro repo y entrará aquí cuando esté desplegado.
+ * El conciliador real vive en otro repo; con CONCILIADOR_URL definida, /conciliador lo sirve
+ * esa app (multi-zona, lib/conciliador/zona.mjs) y aquí aparece «Abrir el conciliador».
  */
 
 const ESTADO: Record<EstadoEtapa, { texto: string; tono: Tone }> = {
@@ -33,6 +34,7 @@ function AvisoObra() {
 
 export default function ConciliadorView() {
   const [abierto, setAbierto] = useState<boolean | null>(null);
+  const [zona, setZona] = useState(false);
   const [clave, setClave] = useState('');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -40,7 +42,10 @@ export default function ConciliadorView() {
   useEffect(() => {
     fetch('/api/conciliador/acceso', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j) => setAbierto(Boolean(j?.abierto)))
+      .then((j) => {
+        setAbierto(Boolean(j?.abierto));
+        setZona(Boolean(j?.zona));
+      })
       .catch(() => setAbierto(false));
   }, []);
 
@@ -123,9 +128,20 @@ export default function ConciliadorView() {
                 <p className="font-serif text-lg font-semibold text-ink">Avance de la construcción</p>
                 <p className="text-xs text-ink-muted">Actualizado {ACTUALIZADO} · plan de 50 loops</p>
               </div>
-              <Button variant="secondary" onClick={cerrar}>
-                Cerrar acceso
-              </Button>
+              <div className="flex gap-2">
+                {zona && (
+                  // Otra zona (multi-zona): navegación completa con <a>, no <Link>.
+                  <a
+                    href="/conciliador"
+                    className="rounded border border-accent bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent-dark"
+                  >
+                    Abrir el conciliador
+                  </a>
+                )}
+                <Button variant="secondary" onClick={cerrar}>
+                  Cerrar acceso
+                </Button>
+              </div>
             </div>
             <ul className="mt-5 divide-y divide-line">
               {ETAPAS.map((e) => (
