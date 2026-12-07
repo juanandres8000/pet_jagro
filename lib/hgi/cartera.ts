@@ -1,7 +1,8 @@
 import { hgiGet, HgiError, getValidToken } from './client';
 import { aggregateCartera, type CarteraCliente } from './mappers/cartera';
 import { detectarPeriodoVigente } from './periodoVigente';
-import { readSnapshot } from './snapshotStore';
+import { readSnapshot, writeSnapshot } from './snapshotStore';
+import { documentosCartera } from './mappers/carteraDocs';
 import type { Cliente, HgiTercero } from './mappers/terceros';
 import type { BuildResult } from './readThrough';
 
@@ -74,6 +75,21 @@ export async function buildCarteraSnapshot(): Promise<BuildResult<CarteraCliente
 
   const nombres = await nombresLookup();
   const { clientes, resumen } = aggregateCartera(raw, nombres);
+
+  // Cartera POR DOCUMENTO para el conciliador (mismas filas, sin llamada nueva a HGINet).
+  // Best-effort: si falla, el agregado de cartera y el tablero siguen igual.
+  try {
+    const docs = documentosCartera(raw);
+    await writeSnapshot('cartera_docs', docs, {
+      fuente: 'Api/Cartera/Obtener',
+      anyo: pv.anyo,
+      periodo: pv.periodo,
+      documentos: docs.length,
+      docsCrudos: raw.length,
+    });
+  } catch (err) {
+    console.error('[cartera] no se guardó cartera_docs:', err instanceof Error ? err.message : 'error');
+  }
 
   // Top deudores sin match en clients (tipos 1/7): resolver por llamada puntual;
   // fallback final "Tercero {codigo}".
