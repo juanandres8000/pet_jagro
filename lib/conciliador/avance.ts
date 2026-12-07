@@ -15,9 +15,9 @@ export interface Etapa {
 export const ACTUALIZADO = '2026-12-06';
 
 export const ETAPAS: Etapa[] = [
-  { nombre: 'Cimientos', loops: '01–06', estado: 'en_curso', nota: 'Repo, reglas, calidad automática, base local y modelo de amenazas' },
-  { nombre: 'Base de datos', loops: '07–11', estado: 'pendiente', nota: 'Esquema conc en local; en producción espera visto bueno de Andrés' },
-  { nombre: 'Bancolombia y Davivienda', loops: '12–19', estado: 'pendiente', nota: 'Ingesta idempotente, canales, identidad, duplicados y carga' },
+  { nombre: 'Cimientos', loops: '01–06', estado: 'hecho', nota: 'Repo, reglas, calidad automática, base local y modelo de amenazas' },
+  { nombre: 'Base de datos', loops: '07–11', estado: 'hecho', nota: 'Esquema, roles, copia de recibos, frescura y consultas: listo en local; producción espera visto bueno de Andrés' },
+  { nombre: 'Bancolombia y Davivienda', loops: '12–19', estado: 'en_curso', nota: 'Ingesta idempotente, canales, identidad, duplicados y carga' },
   { nombre: 'Wompi, Plink y egresos', loops: '20–23', estado: 'espera', nota: 'Contra simulador; llave Wompi y tarifas pendientes' },
   { nombre: 'Motor de cruces', loops: '24–34', estado: 'pendiente', nota: 'Reglas R1–R10 y backtest de septiembre' },
   { nombre: 'Interfaz y despliegue', loops: '35–40', estado: 'pendiente', nota: 'Bandeja, tablero del día y esta pestaña' },
