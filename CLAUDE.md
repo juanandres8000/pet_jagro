@@ -25,6 +25,7 @@ Nav agrupado (`MENU_GROUPS` en `app/page.tsx`):
 - **DIRECCIÓN**: Gerencia ← home del dashboard (tab por defecto)
 - **COMERCIAL**: Clientes
 - **COMPRAS**: Rotación de inventario (ver docs/ROTACION.md)
+- App instalable (PWA): botón «Descargar app», ver "PWA" más abajo
 - **FINANZAS**: Cartera, Vendedores, Descuentos (precio cero, ver docs/DESCUENTOS.md)
 
 **OPERACIÓN (Picking, Inventario, Catálogo) está oculta**, no retirada: el grupo
@@ -343,6 +344,14 @@ Menú Compras → Rotación (`/rotacion`). Tablas `rot_*` (migración 014, RLS).
 - Inicial/final se calculan hacia atrás desde la existencia actual: hacen falta todos
   los meses desde el inicio del periodo hasta hoy.
 - Rotación por bodega; existencia/cobertura/sugerido/estado a nivel empresa.
+
+### PWA (app instalable) — components/InstalarApp.tsx
+El tablero se instala como app: `app/manifest.ts`, íconos en `public/icons` (+ `app/apple-icon.png`),
+`public/sw.js` y `public/offline.html`. El service worker **no guarda datos**: sólo la página sin
+conexión; navegación y APIs siempre a la red con la sesión. Botón «Descargar app» (pasos para iPhone,
+Android y computador; «Instalar ahora» cuando Chrome/Edge emiten `beforeinstallprompt`) en la barra
+del celular, el menú lateral y el login. El middleware deja pasar `manifest.webmanifest`, `sw.js` y
+`offline.html` sin sesión; `next.config.mjs` sirve `sw.js` sin caché. Si se cambia `sw.js`, subir `CACHE`.
 
 ### Regla dura: nunca probar escrituras contra un dataset real
 

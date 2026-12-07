@@ -352,20 +352,23 @@ export default function VendedoresView() {
                 <span className="tabular text-danger">{miles(comp.peor.dias)} días</span>: la media no describe nada
                 cuando la cola es así de larga.
               </p>
-              <div className="space-y-3 p-6">
+              {/* Celular: etiqueta y valor arriba, barra a lo ancho debajo (en fila no caben en 360 px). */}
+              <div className="space-y-3 p-4 sm:p-6">
                 {comp.buckets.map((b) => (
-                  <div key={b.clave} className="flex items-center gap-3">
-                    <div className="w-28 shrink-0 text-right text-xs font-medium text-ink-muted">{b.label}</div>
-                    <div className="h-6 flex-1 overflow-hidden rounded bg-surface-muted">
+                  <div key={b.clave} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:flex sm:gap-3">
+                    <div className="whitespace-nowrap text-xs font-medium text-ink-muted sm:w-28 sm:shrink-0 sm:text-right">{b.label}</div>
+                    <div className="col-span-2 row-start-2 h-6 overflow-hidden rounded bg-surface-muted sm:flex-1">
                       <div
                         className={`h-full rounded ${TONO_BUCKET[b.clave] ?? 'bg-accent'}`}
                         style={{ width: `${Math.max((b.operaciones / maxOps) * 100, b.operaciones > 0 ? 2 : 0)}%` }}
                       />
                     </div>
-                    <div className="tabular w-52 shrink-0 text-right text-xs text-ink">
-                      {miles(b.operaciones)} ops
-                      <span className="ml-1 text-ink-faint">({pct(b.operaciones / comp.total.operaciones)})</span>
-                      <span className="ml-2 text-ink-muted">{formatPrice(b.valor)}</span>
+                    <div className="tabular text-right text-xs text-ink sm:w-52 sm:shrink-0">
+                      <span className="whitespace-nowrap">
+                        {miles(b.operaciones)} ops
+                        <span className="ml-1 text-ink-faint">({pct(b.operaciones / comp.total.operaciones)})</span>
+                      </span>{' '}
+                      <span className="ml-1 whitespace-nowrap text-ink-muted">{formatPrice(b.valor)}</span>
                     </div>
                   </div>
                 ))}

@@ -11,6 +11,8 @@ import { updateSession } from '@/lib/supabase/middleware';
  *    autentica solo con CRON_SECRET (GET) o x-hgi-refresh-secret (POST); aquí
  *    no se toca.
  *  - _next/static, _next/image, favicon e imágenes estáticas: fuera del matcher.
+ *  - PWA: manifest.webmanifest, sw.js y offline.html (sin datos): fuera del matcher,
+ *    porque el navegador los pide sin sesión para poder instalar la app.
  *
  * Sin sesión: páginas → /login?next=<path>; APIs → 401 JSON.
  */
@@ -55,5 +57,5 @@ function conCookies(destino: NextResponse, origen: NextResponse) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 };
