@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { PageHeader, Card, Badge, Button, type Tone } from '@/components/ui';
-import { ACTUALIZADO, ETAPAS, type EstadoEtapa } from '@/lib/conciliador/avance';
+import { PageHeader, Card, Badge, Button } from '@/components/ui';
 
 /**
  * Pestaña «Conciliador»: visible para todos con el aviso de obra. El contenido
@@ -10,13 +9,6 @@ import { ACTUALIZADO, ETAPAS, type EstadoEtapa } from '@/lib/conciliador/avance'
  * El conciliador real vive en otro repo; con CONCILIADOR_URL definida, /conciliador lo sirve
  * esa app (multi-zona, lib/conciliador/zona.mjs) y aquí aparece «Abrir el conciliador».
  */
-
-const ESTADO: Record<EstadoEtapa, { texto: string; tono: Tone }> = {
-  hecho: { texto: 'Hecho', tono: 'accent' },
-  en_curso: { texto: 'En curso', tono: 'warn' },
-  pendiente: { texto: 'Pendiente', tono: 'neutral' },
-  espera: { texto: 'Espera accesos', tono: 'neutral' },
-};
 
 function AvisoObra() {
   return (
@@ -121,54 +113,50 @@ export default function ConciliadorView() {
       )}
 
       {abierto === true && (
-        <div className="space-y-6">
-          <Card className="p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-serif text-lg font-semibold text-ink">Avance de la construcción</p>
-                <p className="text-xs text-ink-muted">Actualizado {ACTUALIZADO} · plan de 50 loops</p>
-              </div>
-              <div className="flex gap-2">
-                {zona && (
-                  // Otra zona (multi-zona): navegación completa con <a>, no <Link>.
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Card className="flex flex-col p-6">
+              <p className="font-serif text-lg font-semibold text-ink">Conciliador</p>
+              <p className="mt-1 flex-1 text-sm text-ink-muted">
+                Tablero del día, bandeja de casos, alertas, estado de cuenta y carga de extractos.
+              </p>
+              {zona ? (
+                // Otra zona (multi-zona): navegación completa con <a>, no <Link>.
+                <a
+                  href="/conciliador"
+                  className="mt-4 self-start rounded border border-accent bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent-dark"
+                >
+                  Abrir el conciliador
+                </a>
+              ) : (
+                <p className="mt-4 text-xs text-ink-faint">Todavía no está conectado.</p>
+              )}
+            </Card>
+            <Card className="flex flex-col p-6">
+              <p className="font-serif text-lg font-semibold text-ink">Portal de pagos</p>
+              <p className="mt-1 flex-1 text-sm text-ink-muted">
+                Panel general: carteras de todos los clientes, comprobantes, alertas y «ver como cliente».
+              </p>
+              {zona ? (
+                <div className="mt-4 flex flex-wrap items-center gap-3">
                   <a
-                    href="/conciliador"
+                    href="/conciliador/portal"
                     className="rounded border border-accent bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent-dark"
                   >
-                    Abrir el conciliador
+                    Abrir el panel
                   </a>
-                )}
-                {zona && (
-                  // Portal de pagos de los clientes (vista previa con la clave 1127 hasta que se abra).
-                  <a
-                    href="/conciliador/clientes"
-                    className="rounded border border-accent px-4 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
-                  >
-                    Portal de pagos
+                  <a href="/conciliador/clientes" className="text-sm text-accent underline">
+                    Ver el portal del cliente
                   </a>
-                )}
-                <Button variant="secondary" onClick={cerrar}>
-                  Cerrar acceso
-                </Button>
-              </div>
-            </div>
-            <ul className="mt-5 divide-y divide-line">
-              {ETAPAS.map((e) => (
-                <li key={e.loops} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-ink">
-                      {e.nombre} <span className="text-ink-faint">· loops {e.loops}</span>
-                    </p>
-                    <p className="text-xs text-ink-muted">{e.nota}</p>
-                  </div>
-                  <Badge tone={ESTADO[e.estado].tono}>{ESTADO[e.estado].texto}</Badge>
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <p className="text-sm text-ink-muted">
-            Cuando el conciliador esté desplegado, la bandeja y el tablero del día se abrirán aquí mismo.
-          </p>
+                </div>
+              ) : (
+                <p className="mt-4 text-xs text-ink-faint">Todavía no está conectado.</p>
+              )}
+            </Card>
+          </div>
+          <Button variant="secondary" onClick={cerrar}>
+            Cerrar acceso
+          </Button>
         </div>
       )}
     </div>
