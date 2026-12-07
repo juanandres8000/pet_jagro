@@ -19,12 +19,14 @@ import VendedoresView from '@/components/VendedoresView';
 import ComercialView from '@/components/ComercialView';
 import DescuentosView from '@/components/DescuentosView';
 import RotacionView from '@/components/RotacionView';
+import ConciliadorView from '@/components/ConciliadorView';
 
-type Tab = 'gerencia' | 'pyg' | 'comercial' | 'descuentos' | 'rotacion' | 'picking' | 'inventario' | 'catalogo' | 'clientes' | 'cartera' | 'composicion' | 'vendedores';
+type Tab = 'gerencia' | 'pyg' | 'comercial' | 'descuentos' | 'rotacion' | 'conciliador' | 'picking' | 'inventario' | 'catalogo' | 'clientes' | 'cartera' | 'composicion' | 'vendedores';
 
 interface MenuItem {
   id: Tab;
   label: string;
+  enConstruccion?: boolean;
 }
 
 interface MenuGroup {
@@ -74,6 +76,8 @@ const MENU_GROUPS: MenuGroup[] = [
       { id: 'cartera', label: 'Cartera' },
       { id: 'vendedores', label: 'Vendedores' },
       { id: 'descuentos', label: 'Descuentos' },
+      // En construcción: visible para todos, se abre con clave (lib/conciliador/acceso.ts).
+      { id: 'conciliador', label: 'Conciliador', enConstruccion: true },
       // COMPOSICIÓN OCULTA — mismo patrón que Operación: se quita la entrada de
       // nav, la rama de render y el componente siguen montados abajo.
       // Su premisa no existe en esta instancia: el ERP clasifica TODA la cartera
@@ -156,6 +160,11 @@ export default function AppShell({ initialTab = 'gerencia' }: { initialTab?: Tab
                       }`}
                     >
                       {item.label}
+                      {item.enConstruccion && (
+                        <span className="ml-2 text-xs" aria-label="en construcción" title="En construcción">
+                          🚧
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -222,6 +231,7 @@ export default function AppShell({ initialTab = 'gerencia' }: { initialTab?: Tab
             {activeTab === 'comercial' && <ComercialView />}
             {activeTab === 'descuentos' && <DescuentosView />}
             {activeTab === 'rotacion' && <RotacionView />}
+            {activeTab === 'conciliador' && <ConciliadorView />}
             {activeTab === 'picking' && <PickingView />}
             {activeTab === 'inventario' && <InventarioView />}
             {activeTab === 'catalogo' && <CatalogoView />}

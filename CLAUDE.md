@@ -345,6 +345,13 @@ Menú Compras → Rotación (`/rotacion`). Tablas `rot_*` (migración 014, RLS).
   los meses desde el inicio del periodo hasta hoy.
 - Rotación por bodega; existencia/cobertura/sugerido/estado a nivel empresa.
 
+### Conciliador (en construcción) — components/ConciliadorView.tsx
+Pestaña Finanzas → Conciliador con 🚧. Todos la ven con el aviso «Construcción en
+proceso: no usar aún»; se abre sólo con clave (`CONCILIADOR_CLAVE` en Vercel, por
+defecto 1127), validada en `/api/conciliador/acceso` (cookie httpOnly 12 h, HMAC del
+id de usuario). Muestra el avance (`lib/conciliador/avance.ts`). El conciliador real
+vive en el repo `conciliador-jotagro` y entrará como multi-zona (`/conciliador/*`).
+
 ### PWA (app instalable) — components/InstalarApp.tsx
 El tablero se instala como app: `app/manifest.ts`, íconos en `public/icons` (+ `app/apple-icon.png`),
 `public/sw.js` y `public/offline.html`. El service worker **no guarda datos**: sólo la página sin
