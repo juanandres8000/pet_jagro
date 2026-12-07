@@ -75,7 +75,7 @@ async function tokenVigente(): Promise<string> {
   if (jwtCache) return jwtCache;
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Falta DATABASE_URL');
-  const sql = postgres(url, { prepare: false, max: 1, idle_timeout: 5, connect_timeout: 10 });
+  const sql = postgres(url, { prepare: false, ssl: /@(127\.0\.0\.1|localhost)[:/]/.test(url) ? false : 'require', max: 1, idle_timeout: 5, connect_timeout: 10 });
   try {
     const rows = (await sql`SELECT jwt, expires_at FROM hgi_token WHERE id = 1`) as unknown as Array<{
       jwt: string | null;

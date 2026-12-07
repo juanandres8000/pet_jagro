@@ -26,6 +26,14 @@ import postgres from 'postgres';
 
 type Sql = ReturnType<typeof postgres>;
 
+function esLocal(url: string): boolean {
+  try {
+    return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
 let client: Sql | null = null;
 
 export function getSql(): Sql {
@@ -35,6 +43,8 @@ export function getSql(): Sql {
   }
   client = postgres(process.env.DATABASE_URL, {
     prepare: false,
+    // Supabase exige SSL (ESSLREQUIRED); una base local no lo tiene.
+    ssl: esLocal(process.env.DATABASE_URL) ? false : 'require',
     max: 1,
     idle_timeout: 20,
     connect_timeout: 10,
