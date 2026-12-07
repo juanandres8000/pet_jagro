@@ -18,7 +18,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   if (!email || !password) return { error: 'Ingrese su correo y su contraseña.' };
   if (!EMAIL_RE.test(email) || email.length > 254) return { error: 'Ingrese un correo válido.' };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   // Mismo mensaje para usuario inexistente y contraseña errada: no se revela cuál falló.
   if (error) return { error: ERROR_GENERICO };
@@ -27,7 +27,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 }
 
 export async function logout(): Promise<void> {
-  const supabase = createClient();
+  const supabase = await createClient();
   await supabase.auth.signOut();
   redirect('/login');
 }

@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 // El mismo valor alimenta el presupuesto de tiempo de readThrough,
 // así que no pueden desincronizarse.
 const MAX_DURATION_SEC = 60;
-export const maxDuration = MAX_DURATION_SEC;
+export const maxDuration = 60; // = MAX_DURATION_SEC (Next 16 exige número literal)
 
 /**
  * Composición de cartera por clase de documento, con caché read-through

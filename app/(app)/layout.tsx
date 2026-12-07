@@ -8,7 +8,7 @@ import { InactivityGuard } from '@/components/inactivity-guard';
  * sesión; esto es la segunda barrera y además resuelve el usuario para el shell.
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

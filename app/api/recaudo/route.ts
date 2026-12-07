@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 // El mismo valor alimenta el presupuesto de tiempo de readThrough,
 // así que no pueden desincronizarse.
 const MAX_DURATION_SEC = 300;
-export const maxDuration = MAX_DURATION_SEC;
+export const maxDuration = 300; // = MAX_DURATION_SEC (Next 16 exige número literal)
 
 /**
  * Recaudo del mes con caché read-through (dataset 'recaudo').

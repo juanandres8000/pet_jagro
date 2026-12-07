@@ -13,7 +13,7 @@ export const metadata: Metadata = {
  * correo ya abrió sesión, falta la contraseña. Requiere sesión; sin ella → /login.
  */
 export default async function DefinirContrasenaPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

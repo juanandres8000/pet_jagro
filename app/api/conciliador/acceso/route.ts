@@ -25,7 +25,7 @@ export const dynamic = 'force-dynamic';
  */
 
 async function usuarioId(): Promise<string | null> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   return data.user?.id ?? null;
 }
@@ -33,7 +33,7 @@ async function usuarioId(): Promise<string | null> {
 export async function GET() {
   const id = await usuarioId();
   if (!id) return NextResponse.json({ ok: false, mensaje: 'Sin sesión' }, { status: 401 });
-  const abierto = accesoVigente(cookies().get(COOKIE_ACCESO)?.value, id, claveConciliador());
+  const abierto = accesoVigente((await cookies()).get(COOKIE_ACCESO)?.value, id, claveConciliador());
   return NextResponse.json({ ok: true, abierto, zona: urlZona() !== null });
 }
 
