@@ -20,6 +20,10 @@ export interface CarteraDocumento {
   vencimiento: string | null; // YYYY-MM-DD
   edad: number; // días de mora según HGI (0 si no viene)
   valorDocumento: number; // pesos, como los da HGI
+  cuota: number; // HGI la manda "0" casi siempre
+  saldoInicial: number; // al abrir el periodo
+  generado: number; // ValorGeneradoPeriodo
+  pagado: number; // ValorPagadoPeriodo
   saldo: number; // SaldoFinal del periodo vigente (negativo = a favor del cliente)
   vendedor: string | null;
   anyo: number;
@@ -63,6 +67,10 @@ export function documentosCartera(filas: readonly HgiCarteraDoc[]): CarteraDocum
       vencimiento: fecha(f.FechaVencimiento),
       edad: Math.max(0, Math.trunc(numero(f.Edad))),
       valorDocumento: numero(f.ValorDocumento),
+      cuota: Math.trunc(numero(f.Cuota)),
+      saldoInicial: numero(f.SaldoInicial),
+      generado: numero(f.ValorGeneradoPeriodo),
+      pagado: numero(f.ValorPagadoPeriodo),
       saldo,
       vendedor: texto(f.CodigoVendedor) || null,
       anyo: Math.trunc(numero(f.Anyo)),
