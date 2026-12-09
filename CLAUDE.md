@@ -301,8 +301,8 @@ es lo que decide si la vista avisa:
 Junio y abril cuadran al peso con la misma lógica, así que no es un error de
 agregación. **Pendiente de explicación del contador.**
 
-**Crons** (`vercel.json`): `pyg_cuentas` diario, `pyg_dia` horario (últimos 7
-días), `pyg_cierres` cada 6 h. **`pyg_backfill` es TEMPORAL** — hace una ventana
+**Crons** (`vercel.json`): `pyg_cuentas` diario, `pyg_dia` 3 veces al día (11, 17
+y 23 UTC; últimos 7 días, los más viejos primero), `pyg_cierres` cada 6 h. **`pyg_backfill` es TEMPORAL** — hace una ventana
 mensual por invocación y hay que retirarlo cuando termine; se reactiva añadiendo
 la entrada de vuelta para reingestar un mes concreto (`&mes=YYYY-MM`).
 
@@ -318,7 +318,7 @@ desarrollo se lo arrebata a producción.
 ### Descuentos diferenciados (precio cero) — docs/DESCUENTOS.md
 Menú Finanzas → Descuentos (`/descuentos`). Tablas propias `dd_linea`,
 `dd_venta_agregado`, `dd_ventana_control` (migración 012, con RLS); no escribe en
-ninguna otra. Cron horario `?dataset=descuentos`, ventanas MENSUALES.
+ninguna otra. Cron `?dataset=descuentos` 3 veces al día (11, 17 y 23 UTC), ventanas MENSUALES.
 
 - **Precio cero** = línea de factura con `ValorTotalDetalle = 0` y cantidad > 0
   (no notas crédito). HGINet lo registra a costo pleno sin ingreso: NO es descuento.
@@ -490,6 +490,11 @@ DATABASE_URL=postgresql://postgres.<PROJECT_REF>:<PASSWORD>@aws-0-us-east-1.pool
   `.env.local` suele tener nada más `DATABASE_URL`, así que las vistas leen del
   snapshot de Supabase que puebla el cron: los rebuilds contra HGINet no se pueden
   ejercitar localmente.
+- Cadencias: `ventas`, `recaudo`, `clients`, `pyg_dia` y `descuentos` corren 3 veces
+  al día (11, 17 y 23 UTC = 6 am, 12 m y 6 pm Bogotá). El TTL por defecto de
+  `/api/ventas`, `/api/recaudo` y `/api/clientes` (`HGI_VENTAS_TTL_MIN`,
+  `HGI_RECAUDO_TTL_MIN`, `HGI_CLIENTS_TTL_MIN`) es 780 min, para cubrir las 12 h
+  entre la corrida de las 23:00 y la de las 11:00 sin que una visita dispare el rebuild.
 
 ## Tema Visual
 Estilo editorial/corporativo sobrio. **Un solo acento: verde oscuro.** El azul
