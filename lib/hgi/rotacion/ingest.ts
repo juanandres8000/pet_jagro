@@ -91,6 +91,12 @@ export async function tomarSaldos(traer: HgiFetch = hgiFetchPorDefecto): Promise
 export const MES_INICIAL_ROT = '2026-01';
 const FRACCION_PRESUPUESTO = 0.8;
 const FRACCION_LIMITE = 0.95;
+/**
+ * Los 2 últimos meses cerrados se re-leen una vez cada 24 h: HGI admite editar
+ * documentos de meses cerrados (40-11732 de oct-2026 cambió de bodega después de
+ * su ingesta) y sin esto el cambio nunca llega. Mismo camino de ingesta de siempre.
+ */
+const CERRADOS_RECIENTES = { cerradosRecientes: 2, horasCerrados: 24 };
 /** Una ventana mensual: ~6 trozos de ventas + 17 transacciones. Medido: 60–110 s. */
 const ESTIMADO_VENTANA_MS = 130_000;
 
@@ -105,7 +111,7 @@ export interface ResultadoRefreshRot {
 /**
  * Corre ventanas mensuales hasta agotar el presupuesto (mismo criterio que
  * descuentos: meses vivos, luego los nunca ingestados del más nuevo al más viejo,
- * luego reintentos). Si se refrescó el mes en curso, toma la foto de existencias
+ * luego reintentos y, al final, los 2 últimos meses cerrados cada 24 h). Si se refrescó el mes en curso, toma la foto de existencias
  * JUSTO después: inicial y final se calculan hacia atrás desde ese saldo, así que
  * saldo y movimiento del mes en curso deben ser de la misma hora.
  */
@@ -119,7 +125,7 @@ export async function refreshRotacion(maxDurationS: number, mes?: string): Promi
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes) || mes > actual || mes < MES_INICIAL_ROT) throw new Error(`mes inválido: ${mes}`);
     cola = [{ mes, motivo: 'forzado (?mes=)' }];
   } else {
-    cola = elegirVentanas(await readControlRot(), hoy, Date.now()).filter((c) => c.mes >= MES_INICIAL_ROT);
+    cola = elegirVentanas(await readControlRot(), hoy, Date.now(), CERRADOS_RECIENTES).filter((c) => c.mes >= MES_INICIAL_ROT);
   }
 
   const ventanas: ResultadoRefreshRot['ventanas'] = [];

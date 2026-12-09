@@ -14,7 +14,8 @@ import { readControlDd, type FilaControlDd, type Ventana } from './store';
  *  2. Ventanas en error con intentos < MAX_INTENTOS.
  *  3. Meses cerrados nunca ingestados, del MÁS RECIENTE al más viejo (el módulo
  *     sirve desde la primera corrida).
- * Un mes cerrado con ingesta OK no se vuelve a pedir (salvo ?mes=YYYY-MM).
+ * Un mes cerrado con ingesta OK no se vuelve a pedir (salvo ?mes=YYYY-MM), a menos
+ * que quien llama pida `cerradosRecientes` (Rotación: ver OpcionesVentanas).
  */
 
 /** Primer mes del histórico del módulo. */
@@ -69,8 +70,26 @@ export function mesAnterior(mes: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`;
 }
 
+export interface OpcionesVentanas {
+  /**
+   * Re-leer también los N meses cerrados más recientes (los anteriores al en
+   * curso), como mucho una vez cada `horasCerrados` horas por mes. Existe porque
+   * HGI admite editar documentos de un mes ya cerrado y, sin esto, el cambio no
+   * llega nunca: la compra 40-11732 (oct-2026) pasó de la bodega 01 a la 03 después
+   * de su ingesta. Van al FINAL de la cola: no le quitan turno ni al mes vivo ni
+   * al backfill ni a los reintentos. Default 0 (Descuentos no lo usa).
+   */
+  cerradosRecientes?: number;
+  horasCerrados?: number;
+}
+
 /** Elige las ventanas pendientes, en orden de prioridad (sin repetir). */
-export function elegirVentanas(control: FilaControlDd[], hoy: string, ahoraMs: number): Array<{ mes: string; motivo: string }> {
+export function elegirVentanas(
+  control: FilaControlDd[],
+  hoy: string,
+  ahoraMs: number,
+  opciones: OpcionesVentanas = {},
+): Array<{ mes: string; motivo: string }> {
   const porMes = new Map(control.map((c) => [c.desde.slice(0, 7), c]));
   const actual = hoy.slice(0, 7);
   const vivos = [actual];
@@ -105,6 +124,17 @@ export function elegirVentanas(control: FilaControlDd[], hoy: string, ahoraMs: n
   for (const c of [...control].reverse()) {
     if (fallida(c) && !bloqueada(c)) {
       add(c.desde.slice(0, 7), c.intentos >= MAX_INTENTOS ? 'reintento tras enfriamiento' : `reintento ${c.intentos + 1}/${MAX_INTENTOS}`);
+    }
+  }
+  // Meses cerrados recientes: sólo los que tienen ingesta OK vieja. Los fallidos
+  // ya van por reintento y los nunca ingestados por backfill.
+  const { cerradosRecientes = 0, horasCerrados = 24 } = opciones;
+  let mes = actual;
+  for (let i = 0; i < cerradosRecientes; i++) {
+    mes = mesAnterior(mes);
+    const c = porMes.get(mes);
+    if (c?.okEn && !fallida(c) && !bloqueada(c) && ahoraMs - c.okEn.getTime() > horasCerrados * 3_600_000) {
+      add(mes, `mes cerrado reciente, re-lectura cada ${horasCerrados} h`);
     }
   }
   return out;

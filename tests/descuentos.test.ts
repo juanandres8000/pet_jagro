@@ -243,3 +243,43 @@ test('elegirVentanas: un mes vivo con error reciente agotado no se reintenta en 
   control[9] = ctl('2026-10', { estado: 'error', intentos: 3, okEn: new Date(ahora - 10 * 3_600_000), actualizadoEn: new Date(ahora - 600_000) });
   assert.deepEqual(elegirVentanas(control, '2026-10-27', ahora), []);
 });
+
+// ---- Meses cerrados recientes (Rotación: cerradosRecientes = 2, cada 24 h) ----
+
+const ROT = { cerradosRecientes: 2, horasCerrados: 24 };
+
+test('elegirVentanas: un mes cerrado reciente con ok de hace > 24 h entra; uno de hace 2 h no', () => {
+  const ahora = Date.parse('2026-12-20T12:00:00Z');
+  const control = mesesHasta('2026-12-20').map((m) => ctl(m, { okEn: new Date(ahora - 3_600_000) }));
+  control[10] = ctl('2026-11', { okEn: new Date(ahora - 25 * 3_600_000) }); // > 24 h: entra
+  control[9] = ctl('2026-10', { okEn: new Date(ahora - 2 * 3_600_000) }); // 2 h: no
+  const r = elegirVentanas(control, '2026-12-20', ahora, ROT);
+  assert.deepEqual(r.map((x) => x.mes), ['2026-11']);
+  assert.match(r[0].motivo, /cerrado reciente/);
+});
+
+test('elegirVentanas: un mes cerrado de hace 3 meses no se re-lee', () => {
+  const ahora = Date.parse('2026-12-20T12:00:00Z');
+  const control = mesesHasta('2026-12-20').map((m) => ctl(m, { okEn: new Date(ahora - 3_600_000) }));
+  control[8] = ctl('2026-09', { okEn: new Date(ahora - 60 * 24 * 3_600_000) }); // 3 meses atrás, ok viejo
+  assert.deepEqual(elegirVentanas(control, '2026-12-20', ahora, ROT), []);
+});
+
+test('elegirVentanas: los cerrados recientes van al final y sin opciones (Descuentos) no se piden', () => {
+  const ahora = Date.parse('2026-12-20T12:00:00Z');
+  const viejo = new Date(ahora - 48 * 3_600_000);
+  const control = mesesHasta('2026-12-20').map((m) => ctl(m, { okEn: viejo }));
+  control.splice(4, 1); // 2026-05 nunca ingestado
+  const r = elegirVentanas(control, '2026-12-20', ahora, ROT).map((x) => x.mes);
+  assert.deepEqual(r, ['2026-12', '2026-05', '2026-11', '2026-10']);
+  assert.deepEqual(elegirVentanas(control, '2026-12-20', ahora).map((x) => x.mes), ['2026-12', '2026-05']);
+});
+
+test('elegirVentanas: el día ≤ 15 el mes anterior va como vivo (6 h), no se duplica', () => {
+  const ahora = Date.parse('2026-12-10T12:00:00Z');
+  const viejo = new Date(ahora - 48 * 3_600_000);
+  const control = mesesHasta('2026-12-10').map((m) => ctl(m, { okEn: viejo }));
+  const r = elegirVentanas(control, '2026-12-10', ahora, ROT);
+  assert.deepEqual(r.map((x) => x.mes), ['2026-12', '2026-11', '2026-10']);
+  assert.match(r[1].motivo, /vivo/);
+});

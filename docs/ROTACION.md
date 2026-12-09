@@ -76,7 +76,13 @@ grupo), `rot_saldo` (foto de existencias), `rot_producto` (nombre y proveedor),
 `rot_ventana_control`. Migración `015_rot_lote.sql` (RLS): `rot_lote` (la misma foto, por lote). Cron `?dataset=rotacion` a las :02 y :32: ventanas mensuales
 (mismo `elegirVentanas` de descuentos; ~1 mes por corrida, 60–110 s), y tras refrescar
 el mes en curso toma la existencia (para que saldo y movimiento sean de la misma hora).
-El mes en curso se refresca cada 6 h. Histórico desde `2026-01`.
+El mes en curso se refresca cada 6 h y los **2 últimos meses cerrados una vez cada 24 h**
+(al final de la cola, por el mismo camino de ingesta): HGI admite editar documentos de
+meses cerrados y, sin esa re-lectura, el cambio no llegaba nunca. Caso real: la compra
+40-11732 (8-oct-2026, 3.000 unidades del 033010058) pasó de la bodega 01 a la 03 después
+de que octubre se ingiriera el 16-nov; la 03 quedó con existencia sin entradas y la 01
+con −811. Medido en octubre: 2 de 207 documentos de compra cambiados, 0 traslados. Una
+edición a un mes más viejo sigue necesitando `?mes=YYYY-MM`. Histórico desde `2026-01`.
 
 Un periodo sólo muestra cifras si están TODOS los meses desde su inicio hasta hoy (y
 hay foto de existencias); si no, la vista dice qué falta.
