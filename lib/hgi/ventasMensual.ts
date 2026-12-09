@@ -19,9 +19,18 @@ import { readCobertura, writeMes, type MesAgregado } from './ventasMensualStore'
  * Orden de prioridad de la corrida:
  *  1. El mes en curso, si su agregado tiene más de REFRESCO_PARCIAL_MIN minutos.
  *     Está abierto (crece cada día), así que hay que revisitarlo.
- *  2. El mes cerrado más reciente que falte, dentro del horizonte. Del más nuevo
- *     al más viejo: el año en curso se completa antes que el anterior.
- * Un mes cerrado ya construido NO se vuelve a pedir: su cifra es definitiva.
+ *  2. El mes cerrado más reciente que falte O que haya quedado a medias, dentro
+ *     del horizonte. Del más nuevo al más viejo: el año en curso se completa antes
+ *     que el anterior.
+ * Un mes cerrado COMPLETO no se vuelve a pedir: su cifra es definitiva.
+ *
+ * "A medias" (`mesCerradoIncompleto`): la fila quedó `parcial`, o su `hasta` es
+ * anterior al último día del mes, o se construyó antes de que el mes terminara
+ * (medianoche de Bogotá). Antes sólo se miraba que la fila existiera, así que el
+ * último refresco del mes en curso fijaba la cifra para siempre: oct-2026 y
+ * nov-2026 quedaron `parcial`, construidos el último día a las 22:2x Bogotá, sin
+ * las ventas de esa última hora y media. Se reconstruyen UNA vez: la nueva fila
+ * sale con parcial=false y built_at posterior al cierre, y ya no califica.
  */
 
 /** Meses hacia atrás que se mantienen. 24 = año en curso + año anterior completo. */
@@ -63,12 +72,35 @@ export function mesesDelHorizonte(hoy = hoyColombia()): string[] {
   return out;
 }
 
+export interface FilaCobertura {
+  mes: string;
+  parcial: boolean;
+  builtAt: Date;
+  /** Cierre del rango consultado (YYYY-MM-DD). Opcional: readCobertura no lo trae hoy. */
+  hasta?: string | null;
+}
+
+/** Colombia es UTC-5 permanente: el mes termina a las 05:00 UTC del día 1 siguiente. */
+const finDeMesUtcMs = (mes: string) => {
+  const [y, m] = mes.split('-').map(Number);
+  return Date.UTC(y, m, 1, 5, 0, 0);
+};
+
+/** Un mes CERRADO cuya fila no cubre el mes entero (ver la cabecera). */
+export function mesCerradoIncompleto(c: FilaCobertura): boolean {
+  if (c.parcial) return true;
+  const [y, m] = c.mes.split('-').map(Number);
+  const ultimo = `${c.mes}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
+  if (c.hasta && c.hasta < ultimo) return true;
+  return c.builtAt.getTime() < finDeMesUtcMs(c.mes);
+}
+
 /**
  * Decide qué mes construye esta corrida. `null` = nada que hacer (horizonte
  * completo y el mes en curso fresco).
  */
 export function elegirMes(
-  cobertura: Array<{ mes: string; parcial: boolean; builtAt: Date }>,
+  cobertura: FilaCobertura[],
   hoy = hoyColombia(),
   ahora = Date.now(),
 ): string | null {
@@ -80,10 +112,11 @@ export function elegirMes(
     return mesActual;
   }
 
-  // Meses cerrados que falten, del más reciente al más antiguo.
+  // Meses cerrados que falten o hayan quedado a medias, del más reciente al más antiguo.
   for (const mes of mesesDelHorizonte(hoy)) {
     if (mes === mesActual) continue;
-    if (!porMes.has(mes)) return mes;
+    const c = porMes.get(mes);
+    if (!c || mesCerradoIncompleto(c)) return mes;
   }
   return null;
 }
@@ -177,7 +210,13 @@ export async function refreshVentasMensual(mesForzado?: string): Promise<Refresh
 
   return {
     mes,
-    motivo: mesForzado ? 'mes forzado por parámetro' : mes === mesActual ? 'mes en curso (parcial)' : 'backfill de mes cerrado',
+    motivo: mesForzado
+      ? 'mes forzado por parámetro'
+      : mes === mesActual
+        ? 'mes en curso (parcial)'
+        : cobertura.some((c) => c.mes === mes)
+          ? 'mes cerrado incompleto, reconstrucción'
+          : 'backfill de mes cerrado',
     lineas: fila.lineas,
     documentos: fila.documentos,
     ventanas: trocear(rango).length,
