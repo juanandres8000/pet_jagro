@@ -13,7 +13,10 @@ export const maxDuration = 30;
  *
  * Por producto: inicial, entradas, salidas, final, días en inventario, rotación,
  * existencia actual, cobertura y sugerido de compra para `dias`; totales por
- * proveedor y KPIs. Si falta algún mes entre `desde` y hoy, `completo: false` y
+ * proveedor y KPIs. Vencimientos (rot_lote, sólo lotes reales con saldo > 0 de la
+ * bodega elegida): por producto `vencimientoProximo`, `unidadesVencidas` y
+ * `unidadesPorVencer90`; global `vencimientos` = { vencidos, menos30, menos90 },
+ * cada uno con lotes, unidades y valor a costo. Si falta algún mes entre `desde` y hoy, `completo: false` y
  * SIN cifras (inicial y final se calculan hacia atrás desde la existencia actual).
  * Sesión obligatoria (middleware.ts).
  */

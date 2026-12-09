@@ -1,6 +1,7 @@
+import type postgres from 'postgres';
 import { getSql as getDb } from '../../pg';
 import type { FilaControlDd, Ventana } from '../descuentos/store';
-import { GRUPOS, movVacio, type FilaMovimiento, type FilaSaldo, type InfoProducto, type Movimiento } from './mappers';
+import { GRUPOS, movVacio, type FilaLote, type FilaMovimiento, type FilaSaldo, type InfoProducto, type LoteVenc, type Movimiento } from './mappers';
 
 /**
  * Persistencia de la rotación (migrations/014_rotacion.sql). Mismas reglas que
@@ -8,7 +9,7 @@ import { GRUPOS, movVacio, type FilaMovimiento, type FilaSaldo, type InfoProduct
  * ventana, sustitución por (ventana, lote <> actual) y lecturas EN SERIE.
  */
 
-const TABLAS = ['rot_movimiento', 'rot_saldo', 'rot_producto', 'rot_ventana_control'] as const;
+const TABLAS = ['rot_movimiento', 'rot_saldo', 'rot_producto', 'rot_ventana_control', 'rot_lote'] as const;
 const LOTE_FILAS = 500;
 
 let verificacion: Promise<void> | null = null;
@@ -21,7 +22,7 @@ export function verificarTablasRot(): Promise<void> {
           FROM unnest(${TABLAS as unknown as string[]}::text[]) AS t
       `) as unknown as Array<{ tabla: string; existe: boolean }>;
       const faltan = filas.filter((f) => !f.existe).map((f) => f.tabla);
-      if (faltan.length) throw new Error(`Faltan tablas de rotación (${faltan.join(', ')}): aplicar migrations/014_rotacion.sql`);
+      if (faltan.length) throw new Error(`Faltan tablas de rotación (${faltan.join(', ')}): aplicar migrations/014_rotacion.sql y 015_rot_lote.sql`);
     })().catch((err) => {
       verificacion = null;
       throw err;
@@ -145,8 +146,12 @@ export async function escribirVentanaRot(
   return { borradas };
 }
 
-/** Reemplaza la foto de existencias completa en una transacción. Nunca deja la tabla vacía a medias. */
-export async function guardarSaldos(saldos: FilaSaldo[], tomadoEn: Date): Promise<void> {
+/**
+ * Reemplaza la foto de existencias completa —rot_saldo y rot_lote— en UNA
+ * transacción y con el mismo tomado_en: los dos salen de la misma llamada y nunca
+ * quedan de horas distintas. Nunca deja una tabla vacía a medias.
+ */
+export async function guardarSaldos(saldos: FilaSaldo[], lotes: FilaLote[], tomadoEn: Date): Promise<void> {
   await verificarTablasRot();
   if (!saldos.length) throw new Error('Inventario de HGINet vacío: no se reemplaza la foto anterior');
   const sql = getDb();
@@ -156,7 +161,29 @@ export async function guardarSaldos(saldos: FilaSaldo[], tomadoEn: Date): Promis
     for (let i = 0; i < rows.length; i += LOTE_FILAS) {
       await tx`INSERT INTO rot_saldo ${tx(rows.slice(i, i + LOTE_FILAS), 'bodega', 'codigo_producto', 'cantidad', 'costo_unitario', 'tomado_en')}`;
     }
+    await reemplazarLotes(tx, lotes, tomadoEn);
   });
+}
+
+/**
+ * Sólo rot_lote, en su propia transacción. Para cargar la tabla la primera vez sin
+ * tocar rot_saldo (el cron, en cambio, usa guardarSaldos y escribe las dos).
+ */
+export async function guardarLotes(lotes: FilaLote[], tomadoEn: Date): Promise<void> {
+  await verificarTablasRot();
+  if (!lotes.length) throw new Error('Inventario de HGINet sin lotes: no se reemplaza la foto anterior');
+  const sql = getDb();
+  await sql.begin((tx) => reemplazarLotes(tx, lotes, tomadoEn));
+}
+
+type Tx = postgres.TransactionSql;
+
+async function reemplazarLotes(tx: Tx, lotes: FilaLote[], tomadoEn: Date): Promise<void> {
+  const rows = lotes.map((l) => ({ ...l, tomado_en: tomadoEn }));
+  await tx`DELETE FROM rot_lote`;
+  for (let i = 0; i < rows.length; i += LOTE_FILAS) {
+    await tx`INSERT INTO rot_lote ${tx(rows.slice(i, i + LOTE_FILAS), 'bodega', 'codigo_producto', 'lote', 'cantidad', 'costo_unitario', 'vencimiento', 'sin_lote', 'tomado_en')}`;
+  }
 }
 
 // ------------------------------------------------------------- lecturas ---
@@ -215,6 +242,25 @@ export async function readSaldos(bodegas: string[] | null): Promise<SaldoLeido> 
     tomadoEn = r?.t ? new Date(r.t) : null;
   }
   return { porProducto, tomadoEn };
+}
+
+/** Lotes reales con saldo > 0 de las bodegas dadas (null = todas), para vencimientos. */
+export async function readLotesVenc(bodegas: string[] | null): Promise<LoteVenc[]> {
+  await verificarTablasRot();
+  const sql = getDb();
+  const filas = (await sql`
+    SELECT codigo_producto, cantidad, costo_unitario, vencimiento, sin_lote
+      FROM rot_lote
+     WHERE NOT sin_lote AND cantidad > 0 AND vencimiento IS NOT NULL
+       ${bodegas ? sql`AND bodega = ANY(${bodegas})` : sql``}
+  `) as unknown as Array<Record<string, unknown>>;
+  return filas.map((r) => ({
+    codigo_producto: String(r.codigo_producto),
+    cantidad: n(r.cantidad),
+    costo_unitario: n(r.costo_unitario),
+    vencimiento: r.vencimiento ? iso(r.vencimiento) : null,
+    sin_lote: Boolean(r.sin_lote),
+  }));
 }
 
 export async function readProductos(): Promise<Map<string, InfoProducto>> {

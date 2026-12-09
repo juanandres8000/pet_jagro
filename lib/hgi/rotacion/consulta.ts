@@ -6,14 +6,17 @@ import {
   esComodin,
   movVacio,
   porProveedor,
+  resumirVencimientos,
   sinTraslados,
   type InfoProducto,
   type Movimiento,
   type ProductoRot,
   type ProveedorRot,
+  type ResumenVenc,
+  type VencProducto,
 } from './mappers';
 import { MES_INICIAL_ROT } from './ingest';
-import { readMesesOkRot, readMovimiento, readProductos, readSaldos } from './store';
+import { readLotesVenc, readMesesOkRot, readMovimiento, readProductos, readSaldos } from './store';
 
 /**
  * Arma el informe de rotación de un periodo (lo usan /api/rotacion y su .xlsx).
@@ -68,6 +71,9 @@ export interface Kpis {
   valorSugerido: number;
 }
 
+/** Producto con los vencimientos de sus lotes (de la bodega elegida; 'todas' = empresa). */
+export type ProductoRotVenc = ProductoRot & VencProducto;
+
 export interface InformeRot {
   completo: boolean;
   /** Meses que faltan por ingestar entre `desde` y hoy (sin ellos inicial/final no son exactos). */
@@ -82,8 +88,13 @@ export interface InformeRot {
   incluyeMesAbierto: boolean;
   existenciasTomadasEn: string | null;
   kpis: Kpis | null;
+  /**
+   * Lotes reales con saldo > 0 (rot_lote, misma foto que la existencia) de la
+   * bodega elegida: vencidos, a menos de 30 y a menos de 90 días, a costo.
+   */
+  vencimientos: ResumenVenc | null;
   proveedores: ProveedorRot[];
-  productos: ProductoRot[];
+  productos: ProductoRotVenc[];
 }
 
 export async function armarInforme(p: ParametrosRot): Promise<InformeRot> {
@@ -107,7 +118,7 @@ export async function armarInforme(p: ParametrosRot): Promise<InformeRot> {
 
   // Sin TODOS los meses desde `desde` hasta hoy, inicial y final serían inventados: no se entregan cifras.
   if (mesesSinDatos.length) {
-    return { ...base, completo: false, dias, existenciasTomadasEn: null, kpis: null, proveedores: [], productos: [] };
+    return { ...base, completo: false, dias, existenciasTomadasEn: null, kpis: null, vencimientos: null, proveedores: [], productos: [] };
   }
 
   const bodegas = p.bodega === BODEGA_TODAS ? null : [p.bodega];
@@ -121,12 +132,14 @@ export async function armarInforme(p: ParametrosRot): Promise<InformeRot> {
   const empresaSaldos = bodegas ? await readSaldos(null) : saldos;
   // Inicial y final se calculan desde la existencia actual: sin una toma, no hay cifras.
   if (!saldos.tomadoEn) {
-    return { ...base, completo: false, dias, existenciasTomadasEn: null, kpis: null, proveedores: [], productos: [] };
+    return { ...base, completo: false, dias, existenciasTomadasEn: null, kpis: null, vencimientos: null, proveedores: [], productos: [] };
   }
   const info = await readProductos();
+  const venc = resumirVencimientos(await readLotesVenc(bodegas), hoy);
+  const sinVenc: VencProducto = { vencimientoProximo: null, unidadesVencidas: 0, unidadesPorVencer90: 0 };
 
   const codigos = new Set([...periodo.keys(), ...posterior.keys(), ...saldos.porProducto.keys()]);
-  const productos: ProductoRot[] = [];
+  const productos: ProductoRotVenc[] = [];
   for (const c of codigos) {
     if (esComodin(c)) continue;
     const s = saldos.porProducto.get(c);
@@ -145,7 +158,7 @@ export async function armarInforme(p: ParametrosRot): Promise<InformeRot> {
     );
     // Productos sin nada en esta bodega (periodo ni existencia): no aportan.
     if (!pr.inicial && !pr.entradas && !pr.salidas && !pr.final && !(s?.cantidad ?? 0)) continue;
-    productos.push(pr);
+    productos.push({ ...pr, ...(venc.porProducto.get(c) ?? sinVenc) });
   }
   productos.sort((a, b) => a.nombreProveedor.localeCompare(b.nombreProveedor, 'es') || a.nombre.localeCompare(b.nombre, 'es'));
   const proveedores = porProveedor(productos, dias);
@@ -171,6 +184,7 @@ export async function armarInforme(p: ParametrosRot): Promise<InformeRot> {
     dias,
     existenciasTomadasEn: saldos.tomadoEn ? saldos.tomadoEn.toISOString() : null,
     kpis,
+    vencimientos: venc.resumen,
     proveedores,
     productos,
   };

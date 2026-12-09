@@ -5,7 +5,7 @@ import { depurar, PAUSA_MS, sleep, traerDetalle } from '../descuentos/ingest';
 import { ventanaDeMes, mesesHasta, elegirVentanas } from '../descuentos/refresh';
 import type { Ventana } from '../descuentos/store';
 import { hoyColombia } from '../ventas';
-import { agregarMovimientos, agregarSaldos, TRANSACCIONES_TIPO0, type HgiSaldoInv } from './mappers';
+import { agregarLotes, agregarMovimientos, agregarSaldos, TRANSACCIONES_TIPO0, type HgiSaldoInv } from './mappers';
 import { escribirVentanaRot, guardarSaldos, marcarErrorRot, marcarIntentoRot, readControlRot } from './store';
 
 /**
@@ -13,7 +13,8 @@ import { escribirVentanaRot, guardarSaldos, marcarErrorRot, marcarIntentoRot, re
  *  - Ventas y notas crédito: ObtenerDetalleReporte tipo_documento=1 '*', trozos de 5 días.
  *  - Compras, traslados, ajustes, bonificados, préstamos, deterioro: tipo_documento=0
  *    con código explícito (TRANSACCIONES_TIPO0). Con '*' HGINet devuelve pedidos.
- *  - Existencias: Inventario/ObtenerInventario (una llamada, ~4.400 filas).
+ *  - Existencias: Inventario/ObtenerInventario (una llamada, ~4.400 filas, una por
+ *    lote): se suman por producto en rot_saldo y se guardan por lote en rot_lote.
  */
 
 /**
@@ -67,7 +68,10 @@ export async function ingestarVentanaRot(
   }
 }
 
-/** Toma la foto de existencias actual de HGINet y la reemplaza en rot_saldo. */
+/**
+ * Toma la foto de existencias actual de HGINet y la reemplaza en rot_saldo y
+ * rot_lote: misma respuesta, misma transacción, mismo tomado_en. Sin llamadas extra.
+ */
 export async function tomarSaldos(traer: HgiFetch = hgiFetchPorDefecto): Promise<number> {
   const raw = await traer<HgiSaldoInv[]>(
     'Inventario',
@@ -77,7 +81,7 @@ export async function tomarSaldos(traer: HgiFetch = hgiFetchPorDefecto): Promise
   );
   if (!Array.isArray(raw)) throw new Error('Inventario/ObtenerInventario no devolvió un array');
   const saldos = agregarSaldos(raw);
-  await guardarSaldos(saldos, new Date());
+  await guardarSaldos(saldos, agregarLotes(raw), new Date());
   return saldos.length;
 }
 

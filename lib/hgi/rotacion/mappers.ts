@@ -189,6 +189,9 @@ export interface HgiSaldoInv {
   CodigoBodega?: string | number;
   Cantidad?: number | string;
   Costo?: number | string;
+  Lote?: string | number;
+  /** '0001-01-01T00:00:00' cuando no hay fecha. */
+  VencimientoLote?: string;
 }
 
 export interface FilaSaldo {
@@ -220,6 +223,143 @@ export function agregarSaldos(raw: HgiSaldoInv[]): FilaSaldo[] {
     }
   }
   return [...m.values()].map(({ f, cantPos, valor }) => ({ ...f, costo_unitario: cantPos ? Math.round(valor / cantPos) : 0 }));
+}
+
+// --------------------------------------------------------- lotes (015) ---
+
+/** Fila de rot_lote (sin tomado_en). */
+export interface FilaLote {
+  bodega: string;
+  codigo_producto: string;
+  lote: string;
+  cantidad: number;
+  costo_unitario: number;
+  /** YYYY-MM-DD; null si no hay fecha o el lote no es real. */
+  vencimiento: string | null;
+  sin_lote: boolean;
+}
+
+/** Lote '0' o vacío de HGI: no es un lote real y sus fechas son de relleno (2019–2022). */
+export const esSinLote = (lote: string) => lote === '' || lote === '0';
+
+/** Fecha de HGI → YYYY-MM-DD, o null si viene vacía o con el centinela 0001-01-01. */
+function fechaVenc(v: unknown): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(str(v));
+  if (!m || Number(m[1]) < 1900) return null;
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+/**
+ * Las mismas filas de ObtenerInventario que agregarSaldos, pero por lote. Mismo
+ * filtro de comodines y misma bodega por defecto, así que Σ cantidad por (bodega,
+ * producto) = agregarSaldos. Un lote repetido en la respuesta se suma (Σ intacta).
+ * Costo unitario del lote: ponderado por las filas con cantidad > 0, como el saldo.
+ */
+export function agregarLotes(raw: HgiSaldoInv[]): FilaLote[] {
+  const m = new Map<string, { f: FilaLote; cantPos: number; valor: number; costoMax: number }>();
+  for (const s of raw) {
+    const codigo = str(s.CodigoProducto);
+    if (!codigo || esComodin(codigo)) continue;
+    const bodega = str(s.CodigoBodega) || '0';
+    const crudo = str(s.Lote);
+    const sinLote = esSinLote(crudo);
+    const lote = sinLote ? '0' : crudo;
+    const k = `${bodega}|${codigo}|${lote}`;
+    let x = m.get(k);
+    if (!x) {
+      x = {
+        f: { bodega, codigo_producto: codigo, lote, cantidad: 0, costo_unitario: 0, vencimiento: sinLote ? null : fechaVenc(s.VencimientoLote), sin_lote: sinLote },
+        cantPos: 0,
+        valor: 0,
+        costoMax: 0,
+      };
+      m.set(k, x);
+    }
+    const q = num(s.Cantidad);
+    const c = num(s.Costo);
+    x.f.cantidad += q;
+    x.costoMax = Math.max(x.costoMax, c);
+    if (q > 0 && c > 0) {
+      x.cantPos += q;
+      x.valor += q * c;
+    }
+  }
+  return [...m.values()].map(({ f, cantPos, valor, costoMax }) => ({ ...f, costo_unitario: cantPos ? Math.round(valor / cantPos) : costoMax }));
+}
+
+/** Lote leído para vencimientos (de rot_lote). */
+export interface LoteVenc {
+  codigo_producto: string;
+  cantidad: number;
+  costo_unitario: number;
+  vencimiento: string | null;
+  sin_lote: boolean;
+}
+
+export interface VencProducto {
+  /** Vencimiento más próximo entre los lotes AÚN NO vencidos (null si no hay). */
+  vencimientoProximo: string | null;
+  unidadesVencidas: number;
+  /** Vencen desde hoy y antes de hoy + 90 días. */
+  unidadesPorVencer90: number;
+}
+
+export interface TramoVenc {
+  lotes: number;
+  unidades: number;
+  /** A costo: Σ cantidad × costo unitario del lote. */
+  valor: number;
+}
+
+export interface ResumenVenc {
+  vencidos: TramoVenc;
+  /** Vencen desde hoy y antes de hoy + 30 días. */
+  menos30: TramoVenc;
+  /** Vencen desde hoy y antes de hoy + 90 días (incluye los de menos30). */
+  menos90: TramoVenc;
+}
+
+export const DIAS_POR_VENCER = 90;
+export const DIAS_POR_VENCER_CORTO = 30;
+
+const sumarDias = (iso: string, dias: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
+const tramo = (): TramoVenc => ({ lotes: 0, unidades: 0, valor: 0 });
+
+/**
+ * Vencimientos por producto y resumen global. Sólo lotes REALES con saldo > 0 y
+ * fecha: el lote '0' (sin_lote) nunca cuenta como vencido, y un saldo negativo o
+ * en cero no es mercancía que se pueda vencer. `hoy` en YYYY-MM-DD (Colombia).
+ */
+export function resumirVencimientos(lotes: LoteVenc[], hoy: string): { porProducto: Map<string, VencProducto>; resumen: ResumenVenc } {
+  const h30 = sumarDias(hoy, DIAS_POR_VENCER_CORTO);
+  const h90 = sumarDias(hoy, DIAS_POR_VENCER);
+  const porProducto = new Map<string, VencProducto>();
+  const resumen: ResumenVenc = { vencidos: tramo(), menos30: tramo(), menos90: tramo() };
+  const sumar = (t: TramoVenc, l: LoteVenc) => {
+    t.lotes++;
+    t.unidades += l.cantidad;
+    t.valor += Math.round(l.cantidad * l.costo_unitario);
+  };
+  for (const l of lotes) {
+    if (l.sin_lote || !l.vencimiento || !(l.cantidad > 0)) continue;
+    let p = porProducto.get(l.codigo_producto);
+    if (!p) {
+      p = { vencimientoProximo: null, unidadesVencidas: 0, unidadesPorVencer90: 0 };
+      porProducto.set(l.codigo_producto, p);
+    }
+    if (l.vencimiento < hoy) {
+      p.unidadesVencidas += l.cantidad;
+      sumar(resumen.vencidos, l);
+      continue;
+    }
+    if (!p.vencimientoProximo || l.vencimiento < p.vencimientoProximo) p.vencimientoProximo = l.vencimiento;
+    if (l.vencimiento < h90) {
+      p.unidadesPorVencer90 += l.cantidad;
+      sumar(resumen.menos90, l);
+      if (l.vencimiento < h30) sumar(resumen.menos30, l);
+    }
+  }
+  return { porProducto, resumen };
 }
 
 // ------------------------------------------------------------- cálculo ---

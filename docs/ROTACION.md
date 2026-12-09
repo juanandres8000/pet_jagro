@@ -26,6 +26,25 @@ Con "Todas las bodegas" los traslados entre bodegas no cuentan (se anulan).
 Unidades. Pesos sólo para valor de existencia y sugerido: existencia × costo unitario
 promedio ponderado de los lotes con saldo positivo (costo de HGI de hoy).
 
+## Lote y vencimiento (migración 015, dic-2026)
+`rot_lote` guarda la existencia por bodega, producto y lote. Sale de la MISMA llamada a
+`Inventario/ObtenerInventario` que `rot_saldo` (trae `Lote` y `VencimientoLote` por
+fila) y se escribe en la misma transacción y con el mismo `tomado_en`: no hay llamadas
+nuevas a HGINet. Σ cantidad de los lotes = `rot_saldo` por bodega y producto.
+
+- **Lote `'0'`** (o vacío) = `sin_lote`, vencimiento NULL: sus fechas son de relleno
+  (2019–2022) y no cuenta nunca como vencido. Hoy son ~340 de ~4.600 filas.
+- `/api/rotacion` agrega por producto `vencimientoProximo` (el más próximo entre los
+  lotes aún no vencidos), `unidadesVencidas` y `unidadesPorVencer90`, y un resumen
+  global `vencimientos` = `{ vencidos, menos30, menos90 }` con lotes, unidades y valor a
+  costo del lote. Sólo lotes reales con saldo > 0 y fecha, de la bodega elegida
+  (`todas` = empresa). `menos90` incluye a `menos30`; "vence hoy" aún no está vencido.
+- Validado el 9-dic-2026 (todas las bodegas): 28 lotes vencidos ($ 3,9 M) y 47 por
+  vencer en menos de 90 días ($ 9,4 M), igual que `ObtenerInventarioDetallado`.
+- `ObtenerInventarioDetallado` trae además proveedor, nombre de bodega y
+  `FechaProducto` (8,6 s, 4,2 MB); `RegistroInvima`, `PrecioProducto` y la ubicación
+  vienen vacíos. `ObtenerInventarioLotes` no existe en esta instancia (404).
+
 ## Validación (6-nov-2026)
 Contra el informe de HGI que mandó Jotagro (bodega 01, 1-may a 30-sep-2026, 2.256
 productos), pasando por la ingesta real del módulo:
@@ -54,7 +73,7 @@ productos), pasando por la ingesta real del módulo:
 ## Datos y cron
 Migración `014_rotacion.sql` (RLS): `rot_movimiento` (mes × bodega × producto, por
 grupo), `rot_saldo` (foto de existencias), `rot_producto` (nombre y proveedor),
-`rot_ventana_control`. Cron `?dataset=rotacion` a las :02 y :32: ventanas mensuales
+`rot_ventana_control`. Migración `015_rot_lote.sql` (RLS): `rot_lote` (la misma foto, por lote). Cron `?dataset=rotacion` a las :02 y :32: ventanas mensuales
 (mismo `elegirVentanas` de descuentos; ~1 mes por corrida, 60–110 s), y tras refrescar
 el mes en curso toma la existencia (para que saldo y movimiento sean de la misma hora).
 El mes en curso se refresca cada 6 h. Histórico desde `2026-01`.
@@ -63,7 +82,8 @@ Un periodo sólo muestra cifras si están TODOS los meses desde su inicio hasta 
 hay foto de existencias); si no, la vista dice qué falta.
 
 ## Operación
-- Migración: `migrations/014_rotacion.sql` por el puerto 5432 (igual que la 012).
+- Migraciones: `migrations/014_rotacion.sql` y `015_rot_lote.sql` por el puerto 5432 (igual que la 012).
+  Sin la 015, toda la rotación falla con un mensaje claro (`verificarTablasRot`).
 - Forzar un mes: `/api/hgi/refresh?dataset=rotacion&mes=YYYY-MM` (con CRON_SECRET).
 - API: `GET /api/rotacion?desde=YYYY-MM&hasta=YYYY-MM&bodega=01|02|03|0|todas&dias=15|30|45|60|90`
   y `/api/rotacion/reporte` (mismos parámetros + `&proveedor=NIT`) → .xlsx.
