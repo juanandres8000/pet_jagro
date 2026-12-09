@@ -38,6 +38,17 @@ const PARAMS = {
 // Un solo método. Ver la nota de arriba sobre por qué ObtenerLista no entra.
 const METODO = 'Obtener';
 
+/**
+ * Tope hasta las CABECERAS de Terceros/Obtener. El default de hgiGet (15 s) no
+ * alcanza: medido el 9-dic-2026, la respuesta tarda ~48 s y pesa 23 MB (6.538
+ * terceros), y el cron fallaba casi siempre con "This operation was aborted" a
+ * los ~16 s. El cuerpo tiene su propio tope (BODY_TIMEOUT_MS = 120 s), así que el
+ * peor caso son 210 s: cabe en el maxDuration de 300 s de /api/hgi/refresh. En
+ * /api/clientes (maxDuration 60) manda antes el presupuesto de readThrough (48 s),
+ * que sirve el snapshot anterior sin escribir.
+ */
+const TERCEROS_TIMEOUT_MS = 90_000;
+
 interface HgiTerceroTipo {
   Codigo?: string | number;
   Descripcion?: string;
@@ -78,7 +89,7 @@ function contarTipos(clientes: Cliente[], tipos: Map<string, string>): Record<st
 async function fetchTerceros(): Promise<{ raw: HgiTercero[]; source: string }> {
   let motivo: string;
   try {
-    const r = await hgiGet<HgiTercero[]>('Terceros', METODO, PARAMS);
+    const r = await hgiGet<HgiTercero[]>('Terceros', METODO, PARAMS, { timeoutMs: TERCEROS_TIMEOUT_MS });
     if (Array.isArray(r) && r.length > 0) return { raw: r, source: METODO };
     motivo = `Terceros/${METODO} devolvió ${Array.isArray(r) ? 'array vacío' : 'respuesta no-array'}`;
   } catch (err) {
