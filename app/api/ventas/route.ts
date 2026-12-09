@@ -29,7 +29,9 @@ export async function GET(req: Request) {
   try {
     const rt = await readThrough<VentaLinea>(
       'ventas',
-      ttlMsFromEnv('HGI_VENTAS_TTL_MIN', 60),
+      // 780 min = las 12 h entre el cron de las 23:00 y el de las 11:00 UTC (+ margen):
+      // con 3 corridas al día, un TTL corto haría que la VISITA dispare el rebuild.
+      ttlMsFromEnv('HGI_VENTAS_TTL_MIN', 780),
       buildVentasSnapshot,
       { maxDurationSec: MAX_DURATION_SEC },
     );

@@ -22,7 +22,9 @@ export async function GET() {
   try {
     const rt = await readThrough<Cliente>(
       'clients',
-      ttlMsFromEnv('HGI_CLIENTS_TTL_MIN', 15),
+      // 780 min = las 12 h entre el cron de las 23:00 y el de las 11:00 UTC (+ margen):
+      // con 3 corridas al día, un TTL corto haría que la VISITA dispare el rebuild.
+      ttlMsFromEnv('HGI_CLIENTS_TTL_MIN', 780),
       buildClientsSnapshot,
       { maxDurationSec: MAX_DURATION_SEC },
     );

@@ -24,7 +24,9 @@ export async function GET(req: Request) {
   try {
     const rt = await readThrough<RecaudoLinea>(
       'recaudo',
-      ttlMsFromEnv('HGI_RECAUDO_TTL_MIN', 60),
+      // 780 min = las 12 h entre el cron de las 23:00 y el de las 11:00 UTC (+ margen):
+      // con 3 corridas al día, un TTL corto haría que la VISITA dispare el rebuild.
+      ttlMsFromEnv('HGI_RECAUDO_TTL_MIN', 780),
       buildRecaudoSnapshot,
       { maxDurationSec: MAX_DURATION_SEC },
     );
