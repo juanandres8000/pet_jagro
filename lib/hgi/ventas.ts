@@ -99,8 +99,17 @@ const params = (r: Rango) => ({
   tipo_documento: '1',
 });
 
+/**
+ * Contador de respuestas cuyo cuerpo NO fue un array. mapVentas las convierte en
+ * `[]` en silencio (un 200 vacío o con otra forma parecería "ventana sin ventas");
+ * contarlas permite que el guard de snapshotStore sepa si la descarga fue completa.
+ */
+export interface StatsDescarga {
+  respuestasNoArray: number;
+}
+
 /** Una ventana, con reintento y backoff exponencial ante fallos transitorios. */
-async function fetchVentana(r: Rango, fetcher: HgiFetch): Promise<VentaLinea[]> {
+async function fetchVentana(r: Rango, fetcher: HgiFetch, stats?: StatsDescarga): Promise<VentaLinea[]> {
   let ultimo: Error | null = null;
   for (let intento = 0; intento < REINTENTOS; intento++) {
     if (intento > 0) await sleep(BACKOFF_BASE_MS * 2 ** (intento - 1));
@@ -108,6 +117,7 @@ async function fetchVentana(r: Rango, fetcher: HgiFetch): Promise<VentaLinea[]> 
       const raw = await fetcher<HgiVentaLinea[]>('Documentos', 'ObtenerDetalleReporte', params(r), {
         timeoutMs: VENTAS_TIMEOUT_MS,
       });
+      if (stats && !Array.isArray(raw)) stats.respuestasNoArray++;
       return mapVentas(raw);
     } catch (err) {
       ultimo = err as Error;
@@ -126,14 +136,18 @@ async function fetchVentana(r: Rango, fetcher: HgiFetch): Promise<VentaLinea[]> 
  * `fetcher` es inyectable para scripts locales (scripts/rebuild-meses.ts): en
  * Vercel siempre es hgiGet. Ver la nota en lib/hgi/pygFetch.ts.
  */
-export async function fetchRango(r: Rango, fetcher: HgiFetch = hgiFetchPorDefecto): Promise<VentaLinea[]> {
+export async function fetchRango(
+  r: Rango,
+  fetcher: HgiFetch = hgiFetchPorDefecto,
+  stats?: StatsDescarga,
+): Promise<VentaLinea[]> {
   const trozos = trocear(r);
   const out: VentaLinea[] = [];
   let i = 0;
   async function worker() {
     while (i < trozos.length) {
       const v = trozos[i++];
-      out.push(...(await fetchVentana(v, fetcher)));
+      out.push(...(await fetchVentana(v, fetcher, stats)));
       await sleep(PAUSA_MS);
     }
   }
@@ -152,8 +166,9 @@ export async function buildVentasSnapshot(): Promise<BuildResult<VentaLinea>> {
 
   const { actual, anterior } = ventanas();
   const t0 = Date.now();
-  const lineasActual = await fetchRango(actual);
-  const lineasAnterior = await fetchRango(anterior);
+  const stats: StatsDescarga = { respuestasNoArray: 0 };
+  const lineasActual = await fetchRango(actual, hgiFetchPorDefecto, stats);
+  const lineasAnterior = await fetchRango(anterior, hgiFetchPorDefecto, stats);
 
   const resumen = aggregateVentas(lineasActual, lineasAnterior, actual);
 
@@ -166,6 +181,8 @@ export async function buildVentasSnapshot(): Promise<BuildResult<VentaLinea>> {
       rangoAnterior: anterior,
       ventanas: trocear(actual).length + trocear(anterior).length,
       lineasMesAnterior: lineasAnterior.length,
+      // `periodo` (de aggregateVentas) + esto = lo que mira el guard de cambio de mes.
+      respuestasNoArray: stats.respuestasNoArray,
       buildMs: Date.now() - t0,
     },
   };

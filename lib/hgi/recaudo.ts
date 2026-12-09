@@ -6,7 +6,7 @@ import {
   type RecaudoLinea,
   type RecaudoResumen,
 } from './mappers/recaudo';
-import { ventanas, trocear, type Rango } from './ventas';
+import { ventanas, trocear, type Rango, type StatsDescarga } from './ventas';
 import type { BuildResult } from './readThrough';
 
 /**
@@ -45,7 +45,7 @@ const params = (r: Rango) => ({
   fecha_final: r.hasta,
 });
 
-async function fetchVentana(r: Rango): Promise<RecaudoLinea[]> {
+async function fetchVentana(r: Rango, stats: StatsDescarga): Promise<RecaudoLinea[]> {
   let ultimo: Error | null = null;
   for (let intento = 0; intento < REINTENTOS; intento++) {
     if (intento > 0) await sleep(BACKOFF_BASE_MS * 2 ** (intento - 1));
@@ -53,6 +53,9 @@ async function fetchVentana(r: Rango): Promise<RecaudoLinea[]> {
       const raw = await hgiGet<HgiRecaudoDoc[]>('Cartera', 'ObtenerRecaudo', params(r), {
         timeoutMs: RECAUDO_TIMEOUT_MS,
       });
+      // mapRecaudo convierte un cuerpo no-array en [] en silencio: se cuenta para
+      // que el guard de cambio de mes sepa si la descarga fue completa.
+      if (!Array.isArray(raw)) stats.respuestasNoArray++;
       return mapRecaudo(raw);
     } catch (err) {
       ultimo = err as Error;
@@ -62,13 +65,13 @@ async function fetchVentana(r: Rango): Promise<RecaudoLinea[]> {
   throw new Error(`Recaudo ${r.desde}..${r.hasta} falló tras ${REINTENTOS} intentos: ${ultimo?.message}`);
 }
 
-async function fetchRango(r: Rango): Promise<RecaudoLinea[]> {
+async function fetchRango(r: Rango, stats: StatsDescarga): Promise<RecaudoLinea[]> {
   const trozos = trocear(r, DIAS_POR_VENTANA);
   const out: RecaudoLinea[] = [];
   let i = 0;
   async function worker() {
     while (i < trozos.length) {
-      out.push(...(await fetchVentana(trozos[i++])));
+      out.push(...(await fetchVentana(trozos[i++], stats)));
     }
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCIA, trozos.length) }, worker));
@@ -80,7 +83,8 @@ export async function buildRecaudoSnapshot(): Promise<BuildResult<RecaudoLinea>>
 
   const { actual } = ventanas();
   const t0 = Date.now();
-  const lineas = await fetchRango(actual);
+  const stats: StatsDescarga = { respuestasNoArray: 0 };
+  const lineas = await fetchRango(actual, stats);
   const resumen = aggregateRecaudo(lineas, actual);
 
   return {
@@ -91,6 +95,8 @@ export async function buildRecaudoSnapshot(): Promise<BuildResult<RecaudoLinea>>
       rango: actual,
       ventanas: trocear(actual, DIAS_POR_VENTANA).length,
       lineasCrudas: lineas.length,
+      // `periodo` (de aggregateRecaudo) + esto = lo que mira el guard de cambio de mes.
+      respuestasNoArray: stats.respuestasNoArray,
       buildMs: Date.now() - t0,
     },
   };

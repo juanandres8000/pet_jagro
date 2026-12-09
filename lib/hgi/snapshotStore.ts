@@ -79,6 +79,33 @@ export async function readSnapshot<T>(dataset: Dataset | DatasetDerivado): Promi
   };
 }
 
+/** Periodo 'YYYY-MM' que declara un build (sourceCounts.periodo.desde), o null. */
+export function periodoDeSourceCounts(sc: Record<string, unknown> | null | undefined): string | null {
+  const periodo = sc?.periodo as { desde?: unknown } | undefined;
+  const desde = typeof periodo?.desde === 'string' ? periodo.desde : '';
+  return /^\d{4}-\d{2}/.test(desde) ? desde.slice(0, 7) : null;
+}
+
+/**
+ * true sólo si el build declara explícitamente que la descarga fue completa:
+ * `respuestasNoArray === 0`. Ausente = no se sabe = no completa.
+ */
+export function descargaCompleta(sc: Record<string, unknown> | null | undefined): boolean {
+  return sc?.respuestasNoArray === 0;
+}
+
+export interface LadoGuard {
+  filas: number;
+  periodo: string | null;
+}
+
+/** Espejo en JS del WHERE de writeSnapshot. Lo usan los tests; la BD decide. */
+export function guardAcepta(prev: LadoGuard | null, nuevo: LadoGuard & { completo: boolean }, ratio: number): boolean {
+  if (!prev || prev.filas === 0) return true;
+  if (nuevo.periodo && prev.periodo && prev.periodo < nuevo.periodo && nuevo.filas > 0 && nuevo.completo) return true;
+  return nuevo.filas >= ratio * prev.filas;
+}
+
 /** Ratio mínimo de filas nuevas / existentes para aceptar una escritura. */
 const RATIO_DEFAULT = 0.5;
 
@@ -128,6 +155,19 @@ export function ratioMinimo(): number {
  * Un dataset legítimamente vacío (primer build, o tabla sin datos) sí se escribe:
  * la condición sólo protege cuando YA había filas.
  *
+ * CAMBIO DE PERIODO (ventas, recaudo). El 50 % sólo tiene sentido entre periodos
+ * equivalentes. Esos dos datasets guardan el MES EN CURSO (del día 1 a hoy): el
+ * último build de noviembre trae el mes completo (19.687 filas de ventas) y el
+ * primero de diciembre trae un día. Con el ratio a secas, el snapshot quedaba
+ * congelado en el mes anterior hasta ~el día 15, cada mes (desde sep-2026; el
+ * 9-dic: 6.556 sobre 19.687, ratio 0,333, rechazado). Por eso, si el build declara
+ * un periodo POSTERIOR al guardado (`sourceCounts.periodo.desde`), se acepta
+ * cuando trae filas > 0 y declara la descarga completa (`respuestasNoArray === 0`:
+ * ninguna respuesta de HGINet llegó con un cuerpo que no fuera array). Un abort o
+ * un timeout ya hacen lanzar al build, así que nunca llegan aquí. Dentro del mismo
+ * periodo, el ratio y el caso de 0 filas siguen igual. `guardAcepta` es el espejo
+ * en JS de esta condición (tests).
+ *
  * OJO al probar: cualquier prueba de escritura va contra un dataset desechable
  * `__test_<algo>`, nunca contra uno real. Ver CLAUDE.md § "Regla dura".
  */
@@ -146,9 +186,13 @@ export async function writeSnapshot<T>(
   // comportamiento del driver que tsc y next build no detectan.
   // El WHERE del DO UPDATE es el guard, y va aquí y no en un if previo para que
   // la comprobación y la escritura sean un solo acto atómico.
-  // Se escribe si no había nada que preservar (nulo / no-array / 0 filas) o si la
-  // data nueva alcanza el ratio mínimo sobre la existente.
+  // Se escribe si no había nada que preservar (nulo / no-array / 0 filas), si la
+  // data nueva alcanza el ratio mínimo sobre la existente, o si cubre un periodo
+  // POSTERIOR al guardado con filas y descarga completa (ver CAMBIO DE PERIODO).
+  // Si el snapshot guardado no declara periodo, left(NULL) < x es NULL: no aplica.
   const ratio = ratioMinimo();
+  const periodo = periodoDeSourceCounts(sourceCounts);
+  const completo = descargaCompleta(sourceCounts);
   const rows = (await conTimeout(sql`
     INSERT INTO hgi_snapshot (dataset, data, built_at, source_counts)
     VALUES (${dataset}, ${sql.json(data as never)}, NOW(), ${sql.json(sourceCounts as never)})
@@ -161,6 +205,10 @@ export async function writeSnapshot<T>(
          OR jsonb_array_length(hgi_snapshot.data) = 0
          OR jsonb_array_length(EXCLUDED.data)::numeric
             >= ${ratio}::numeric * jsonb_array_length(hgi_snapshot.data)::numeric
+         OR (${periodo}::text IS NOT NULL
+             AND ${completo}::boolean
+             AND jsonb_array_length(EXCLUDED.data) > 0
+             AND left(hgi_snapshot.source_counts->'periodo'->>'desde', 7) < ${periodo}::text)
     RETURNING built_at
   `, ESCRITURA_MS, `writeSnapshot(${dataset})`)) as unknown as Array<{ built_at: string | Date }>;
 
@@ -168,9 +216,17 @@ export async function writeSnapshot<T>(
     // Rechazado por el guard. Se relee el conteo sólo en este camino (raro) para
     // que el log diga exactamente qué se preservó y por qué.
     const prev = (await sql`
-      SELECT jsonb_array_length(data) AS filas FROM hgi_snapshot WHERE dataset = ${dataset}
-    `) as unknown as Array<{ filas: number | null }>;
+      SELECT jsonb_array_length(data) AS filas, source_counts->'periodo'->>'desde' AS desde
+        FROM hgi_snapshot WHERE dataset = ${dataset}
+    `) as unknown as Array<{ filas: number | null; desde: string | null }>;
     const existentes = prev[0]?.filas ?? 0;
+    const periodoPrev = prev[0]?.desde?.slice(0, 7) ?? null;
+    const detallePeriodo =
+      periodo && periodoPrev && periodoPrev < periodo
+        ? `; cambio de periodo ${periodoPrev} → ${periodo} NO aceptado (descarga completa: ${completo ? 'sí' : 'no'})`
+        : periodo
+          ? ` (mismo periodo ${periodo})`
+          : '';
 
     if (data.length === 0) {
       console.error(
@@ -180,7 +236,7 @@ export async function writeSnapshot<T>(
       const r = existentes > 0 ? data.length / existentes : 1;
       console.error(
         `[snapshot] build de "${dataset}" devolvió ${data.length} filas sobre ${existentes} existentes ` +
-          `(ratio ${r.toFixed(3)} < umbral ${ratio}), rechazado`,
+          `(ratio ${r.toFixed(3)} < umbral ${ratio}), rechazado${detallePeriodo}`,
       );
     }
     return null;
