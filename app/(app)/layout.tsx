@@ -7,6 +7,12 @@ import { InactivityGuard } from '@/components/inactivity-guard';
  * Layout de toda la app autenticada (/ y /pyg). El middleware ya bloquea sin
  * sesión; esto es la segunda barrera y además resuelve el usuario para el shell.
  */
+/** Nombre para el saludo de Inicio, si la cuenta lo trae en sus metadatos. */
+function nombreDe(meta: Record<string, unknown> | undefined): string | undefined {
+  const v = meta?.full_name ?? meta?.name ?? meta?.nombre;
+  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
   const {
@@ -15,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!user) redirect('/login');
 
   return (
-    <UsuarioProvider usuario={{ email: user.email ?? '' }}>
+    <UsuarioProvider usuario={{ email: user.email ?? '', nombre: nombreDe(user.user_metadata) }}>
       <InactivityGuard>{children}</InactivityGuard>
     </UsuarioProvider>
   );

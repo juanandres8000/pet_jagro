@@ -35,3 +35,17 @@ export function kpiMoney(value: number): { value: string; title?: string } {
     ? { value: formatCompactPrice(value), title: formatPrice(value) }
     : { value: formatPrice(value) };
 }
+
+/**
+ * Montos para Inicio y frases de alerta: desde un millón, en millones con UNA
+ * decimal ("$ 717,9 M"); por debajo, el valor completo.
+ */
+export function formatMonto(value: number): string {
+  if (Math.abs(value) < UN_MILLON) return formatPrice(value);
+  const m = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value / UN_MILLON);
+  return `$\u00a0${m}\u00a0M`;
+}
+
+/** Porcentaje es-CO con una decimal a partir de una fracción: 0.4531 → "45,3 %". */
+export const formatPct = (fraccion: number, decimales = 1) =>
+  `${new Intl.NumberFormat('es-CO', { minimumFractionDigits: decimales, maximumFractionDigits: decimales }).format(fraccion * 100)} %`;

@@ -51,8 +51,47 @@ const config: Config = {
           DEFAULT: '#8C3A32',
           soft: '#F8EDEB',
         },
+        // ── Paleta del layout nuevo (shell + Inicio). Espejo en globals.css. ──
+        // Las vistas existentes siguen con los tokens de arriba.
+        fondo: '#F6F7F4',
+        tarjeta: '#FFFFFF',
+        borde: '#E1E5DE',
+        texto: {
+          DEFAULT: '#17211B',
+          2: '#5B665F',
+        },
+        verde: {
+          DEFAULT: '#1F5A43',
+          oscuro: '#123A2A',
+          suave: '#E7F0EA',
+        },
+        rojo: {
+          DEFAULT: '#A3302A',
+          suave: '#FBEAE8',
+          chip: '#8A211C',
+        },
+        ambar: {
+          texto: '#6B4700',
+          suave: '#FCF2DA',
+        },
+        azul: {
+          texto: '#1D4F8C',
+          suave: '#E8F0FA',
+        },
+      },
+      borderRadius: {
+        tarjeta: '14px',
+        campo: '10px',
+      },
+      minHeight: {
+        toque: '44px',
+      },
+      minWidth: {
+        toque: '44px',
       },
       fontFamily: {
+        // Space Grotesk: títulos y cifras del shell nuevo y de Inicio.
+        display: ['var(--font-display)', 'system-ui', 'sans-serif'],
         serif: ['var(--font-serif)', 'Georgia', 'serif'],
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },

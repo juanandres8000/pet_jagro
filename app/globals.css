@@ -26,6 +26,23 @@
   --warn-soft: #F7F1E4;
   --danger: #8C3A32;
   --danger-soft: #F8EDEB;
+
+  /* Layout nuevo (shell + Inicio). Espejo de tailwind.config.ts. */
+  --fondo: #F6F7F4;
+  --tarjeta: #FFFFFF;
+  --borde: #E1E5DE;
+  --texto: #17211B;
+  --texto-2: #5B665F;
+  --verde: #1F5A43;
+  --verde-oscuro: #123A2A;
+  --verde-suave: #E7F0EA;
+  --rojo: #A3302A;
+  --rojo-suave: #FBEAE8;
+  --rojo-chip: #8A211C;
+  --ambar-texto: #6B4700;
+  --ambar-suave: #FCF2DA;
+  --azul-texto: #1D4F8C;
+  --azul-suave: #E8F0FA;
 }
 
 body {

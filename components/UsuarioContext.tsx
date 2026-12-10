@@ -5,6 +5,8 @@ import { createContext, useContext, type ReactNode } from 'react';
 /** Usuario autenticado, resuelto en el layout de app/(app) con getUser(). */
 export interface Usuario {
   email: string;
+  /** Nombre de los metadatos de la cuenta (full_name/name), si existe. */
+  nombre?: string;
 }
 
 const UsuarioContext = createContext<Usuario | null>(null);

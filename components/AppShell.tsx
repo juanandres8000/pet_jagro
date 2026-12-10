@@ -1,12 +1,13 @@
 'use client';
 
 import { InstalarApp } from '@/components/InstalarApp';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useUsuario } from '@/components/UsuarioContext';
 import { InactivityCountdown } from '@/components/inactivity-guard';
 import { logout } from '@/app/(auth)/login/actions';
+import InicioView from '@/components/InicioView';
 import GerenciaView from '@/components/GerenciaView';
 import PygView from '@/components/PygView';
 import PickingView from '@/components/PickingView';
@@ -20,212 +21,290 @@ import ComercialView from '@/components/ComercialView';
 import DescuentosView from '@/components/DescuentosView';
 import RotacionView from '@/components/RotacionView';
 import ConciliadorView from '@/components/ConciliadorView';
+import type { Frescura, Seccion } from '@/lib/inicio/frescura';
 
-type Tab = 'gerencia' | 'pyg' | 'comercial' | 'descuentos' | 'rotacion' | 'conciliador' | 'picking' | 'inventario' | 'catalogo' | 'clientes' | 'cartera' | 'composicion' | 'vendedores';
+/**
+ * Shell con navegación POR TAREAS (Inicio · Ventas · Cobros · Inventario ·
+ * Clientes · Resultados + "Más"). Las vistas no cambian: cada sección monta las
+ * mismas de siempre, y Ventas y Cobros agrupan dos como pestañas.
+ *
+ * Cada sección tiene su ruta (app/(app)/…/page.tsx) que monta este mismo shell
+ * con su pestaña: los ítems del menú son enlaces reales.
+ *
+ * OPERACIÓN (picking, inventario, catálogo) y COMPOSICIÓN siguen ocultas: sin
+ * entrada de menú, pero con su rama de render montada abajo (CLAUDE.md).
+ */
 
-interface MenuItem {
-  id: Tab;
+export type Tab =
+  | 'inicio'
+  | 'gerencia'
+  | 'pyg'
+  | 'comercial'
+  | 'descuentos'
+  | 'rotacion'
+  | 'conciliador'
+  | 'picking'
+  | 'inventario'
+  | 'catalogo'
+  | 'clientes'
+  | 'cartera'
+  | 'composicion'
+  | 'vendedores';
+
+const SECCION_DE: Record<Tab, Seccion> = {
+  inicio: 'inicio',
+  gerencia: 'ventas',
+  comercial: 'ventas',
+  cartera: 'cobros',
+  vendedores: 'cobros',
+  composicion: 'cobros',
+  rotacion: 'inventario',
+  picking: 'inventario',
+  inventario: 'inventario',
+  catalogo: 'inventario',
+  clientes: 'clientes',
+  pyg: 'resultados',
+  descuentos: 'descuentos',
+  conciliador: 'conciliacion',
+};
+
+interface ItemNav {
+  seccion: Seccion;
   label: string;
-  enConstruccion?: boolean;
+  href: string;
+  icono: ReactNode;
+  pronto?: boolean;
 }
 
-interface MenuGroup {
-  label: string;
-  items: MenuItem[];
-}
+const ic = (d: string) => (
+  <svg aria-hidden="true" className="h-5 w-5 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d={d} />
+  </svg>
+);
 
-// Facturación, Liquidaciones y Trazabilidad quedaron fuera del producto:
-// no tienen entrada de nav ni rama de render, así que son inalcanzables.
-// Inventario y Catálogo sustituyen a la antigua Trazabilidad sobre la misma
-// fuente real (/api/productos).
-const MENU_GROUPS: MenuGroup[] = [
-  {
-    label: 'Dirección',
-    items: [
-      { id: 'gerencia', label: 'Gerencia' },
-      { id: 'pyg', label: 'P&G' },
-    ],
-  },
-  // OPERACIÓN OCULTA — ver CLAUDE.md § "Operación oculta".
-  // A diferencia de Facturación/Liquidaciones/Trazabilidad, aquí sólo se quita
-  // la entrada de nav: las ramas de render de picking/inventario/catalogo y sus
-  // componentes siguen montados abajo y compilan. Descomentar este bloque
-  // devuelve los tres módulos al menú sin tocar nada más.
-  // {
-  //   label: 'Operación',
-  //   items: [
-  //     { id: 'picking', label: 'Picking' },
-  //     { id: 'inventario', label: 'Inventario' },
-  //     { id: 'catalogo', label: 'Catálogo' },
-  //   ],
-  // },
-  {
-    label: 'Comercial',
-    items: [
-      { id: 'comercial', label: 'Ventas por zona' },
-      { id: 'clientes', label: 'Clientes' },
-    ],
-  },
-  {
-    label: 'Compras',
-    items: [{ id: 'rotacion', label: 'Rotación de inventario' }],
-  },
-  {
-    label: 'Finanzas',
-    items: [
-      { id: 'cartera', label: 'Cartera' },
-      { id: 'vendedores', label: 'Vendedores' },
-      { id: 'descuentos', label: 'Descuentos' },
-      // En construcción: visible para todos, se abre con clave (lib/conciliador/acceso.ts).
-      { id: 'conciliador', label: 'Conciliador', enConstruccion: true },
-      // COMPOSICIÓN OCULTA — mismo patrón que Operación: se quita la entrada de
-      // nav, la rama de render y el componente siguen montados abajo.
-      // Su premisa no existe en esta instancia: el ERP clasifica TODA la cartera
-      // en una sola clase (0, GENERAL), así que un menú "Composición" prometía un
-      // desglose inexistente. El hallazgo que sí valía —los saldos a favor— vive
-      // ahora en Cartera, que es donde se busca.
-      // Si el ERP empieza a clasificar, descomentar esta línea devuelve la vista
-      // completa (gráfico de barras divergentes incluido) sin reconstruir nada.
-      // { id: 'composicion', label: 'Composición' },
-    ],
-  },
+const ICONOS = {
+  inicio: ic('M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20'),
+  ventas: ic('M4 20V10m6 10V4m6 16v-7m4 7H2'),
+  cobros: ic('M3 7h18v12H3zM3 11h18M7 15h3'),
+  inventario: ic('M3 8l9-4 9 4-9 4-9-4zm0 0v8l9 4 9-4V8M12 12v8'),
+  clientes: ic('M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM21 19v-1a4 4 0 0 0-3-3.9M15.5 4.1a3 3 0 0 1 0 5.8'),
+  resultados: ic('M5 3h10l4 4v14H5zM9 13h6M9 17h6M9 9h2'),
+  descuentos: ic('M19 5 5 19M7.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm9 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z'),
+  conciliacion: ic('M4 7h12l-3-3m7 13H8l3 3'),
+  mas: ic('M5 12h.01M12 12h.01M19 12h.01'),
+};
+
+const PRINCIPALES: ItemNav[] = [
+  { seccion: 'inicio', label: 'Inicio', href: '/', icono: ICONOS.inicio },
+  { seccion: 'ventas', label: 'Ventas', href: '/ventas', icono: ICONOS.ventas },
+  { seccion: 'cobros', label: 'Cobros', href: '/cobros', icono: ICONOS.cobros },
+  { seccion: 'inventario', label: 'Inventario', href: '/rotacion', icono: ICONOS.inventario },
+  { seccion: 'clientes', label: 'Clientes', href: '/clientes', icono: ICONOS.clientes },
+  { seccion: 'resultados', label: 'Resultados', href: '/pyg', icono: ICONOS.resultados },
 ];
 
-export default function AppShell({ initialTab = 'gerencia' }: { initialTab?: Tab }) {
-  // Gerencia es la home: es la lectura que abre el dashboard. `initialTab` deja
-  // que una ruta propia (app/pyg) monte este mismo shell con otra pestaña activa
-  // sin duplicar el sidebar.
+const MAS: ItemNav[] = [
+  { seccion: 'descuentos', label: 'Descuentos de laboratorios', href: '/descuentos', icono: ICONOS.descuentos },
+  // Se abre con clave (lib/conciliador/acceso.ts); "Pronto" reemplaza al 🚧.
+  { seccion: 'conciliacion', label: 'Conciliación bancaria', href: '/conciliador', icono: ICONOS.conciliacion, pronto: true },
+];
+
+/** Barra inferior (< md): 4 secciones + "Más", que abre el resto. */
+const BARRA: Seccion[] = ['inicio', 'ventas', 'cobros', 'inventario'];
+const EN_MAS_MOVIL: ItemNav[] = [...PRINCIPALES.filter((i) => !BARRA.includes(i.seccion)), ...MAS];
+
+const TITULO: Record<Seccion, string> = {
+  inicio: 'Inicio',
+  ventas: 'Ventas',
+  cobros: 'Cobros',
+  inventario: 'Inventario',
+  clientes: 'Clientes',
+  resultados: 'Resultados',
+  descuentos: 'Descuentos de laboratorios',
+  conciliacion: 'Conciliación bancaria',
+};
+
+/** Pestañas internas de las secciones que agrupan dos vistas. */
+const PESTANAS: Partial<Record<Seccion, Array<{ tab: Tab; label: string }>>> = {
+  ventas: [
+    { tab: 'gerencia', label: 'Gerencia' },
+    { tab: 'comercial', label: 'Ventas por zona' },
+  ],
+  cobros: [
+    { tab: 'cartera', label: 'Cartera' },
+    { tab: 'vendedores', label: 'Vendedores' },
+  ],
+};
+
+const Pronto = () => (
+  <span className="ml-auto rounded-full bg-azul-suave px-2 py-0.5 text-xs font-medium text-azul-texto">Pronto</span>
+);
+
+/** Indicador de frescura del encabezado. */
+function ChipFrescura({ f }: { f: Frescura | null | undefined }) {
+  if (!f || !f.texto) return null;
+  return (
+    <p
+      className={`inline-flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-xs font-medium md:self-auto ${
+        f.alerta ? 'bg-ambar-suave text-ambar-texto' : 'bg-verde-suave text-verde-oscuro'
+      }`}
+      title={f.alerta && f.horasMasViejo !== null ? `El dato más viejo de esta vista tiene ${Math.round(f.horasMasViejo)} h` : undefined}
+    >
+      <span aria-hidden="true" className={`h-2 w-2 flex-shrink-0 rounded-full ${f.alerta ? 'bg-ambar-texto' : 'bg-verde'}`} />
+      {f.texto}
+    </p>
+  );
+}
+
+/**
+ * `frescura` llega calculada en el servidor (lib/inicio/armar.ts → frescuraSecciones,
+ * desde cada page.tsx) y NO con un fetch del cliente: un fetch del shell correría
+ * a la vez que el de la vista, y dos rutas consultando en paralelo sobre el
+ * cliente Postgres max: 1 cuelgan (CLAUDE.md § Trampas del pooler #2).
+ */
+export default function AppShell({
+  initialTab = 'inicio',
+  frescura = null,
+}: {
+  initialTab?: Tab;
+  frescura?: Record<Seccion, Frescura> | null;
+}) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const usuario = useUsuario();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [masAbierto, setMasAbierto] = useState(false);
   // Búsqueda prefijada al saltar de Cartera → Clientes (link "Ver cliente").
   const [clientesSearch, setClientesSearch] = useState('');
+  const hojaRef = useRef<HTMLDivElement>(null);
+
+  const seccion = SECCION_DE[activeTab];
+
+  // Hoja "Más" (móvil): Escape la cierra y el foco entra en ella.
+  useEffect(() => {
+    if (!masAbierto) return;
+    hojaRef.current?.querySelector<HTMLElement>('a,button')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMasAbierto(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [masAbierto]);
 
   const verClienteDesdeCartera = (codigoTercero: string) => {
     setClientesSearch(codigoTercero);
     setActiveTab('clientes');
   };
 
-  const handleMenuClick = (tabId: Tab) => {
-    setActiveTab(tabId);
-    setSidebarOpen(false);
+  const pestanas = PESTANAS[seccion];
+  const masActivo = EN_MAS_MOVIL.some((i) => i.seccion === seccion);
+
+  const enlaceLateral = (item: ItemNav) => {
+    const activo = item.seccion === seccion;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={activo ? 'page' : undefined}
+        className={`flex min-h-toque items-center gap-3 rounded-campo px-3 text-sm transition-colors ${
+          activo ? 'bg-verde-suave font-semibold text-verde-oscuro' : 'text-texto-2 hover:bg-fondo hover:text-texto'
+        }`}
+      >
+        {item.icono}
+        <span>{item.label}</span>
+        {item.pronto && <Pronto />}
+      </Link>
+    );
   };
 
-  return (
-    <div className="flex min-h-screen bg-cream">
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-ink/20 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+  const cuenta = (
+    <div className="space-y-3">
+      <InstalarApp variante="menu" />
+      <p className="truncate text-sm font-medium text-texto" title={usuario?.email}>
+        {usuario?.email || 'Sesión activa'}
+      </p>
+      <div className="flex items-center gap-2 text-xs text-texto-2">
+        <span>Cierre por inactividad en</span>
+        <InactivityCountdown />
+      </div>
+      <div className="flex items-center gap-1">
+        <Link
+          href="/cuenta/contrasena"
+          className="inline-flex min-h-toque items-center rounded-campo px-2 text-xs text-texto-2 underline-offset-2 hover:text-texto hover:underline"
+        >
+          Cambiar contraseña
+        </Link>
+        <form action={logout} className="flex">
+          <button
+            type="submit"
+            className="inline-flex min-h-toque items-center rounded-campo px-2 text-xs text-texto-2 underline-offset-2 hover:text-texto hover:underline"
+          >
+            Cerrar sesión
+          </button>
+        </form>
+      </div>
+    </div>
+  );
 
-      <aside
-        className={`
-          fixed inset-y-0 left-0 z-50 flex w-64 flex-shrink-0 flex-col
-          border-r border-line bg-surface
-          transition-transform duration-300 ease-in-out
-          lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:overflow-y-auto
-          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-        `}
-      >
-        <div className="border-b border-line px-6 py-6">
-          <div className="flex items-center gap-3">
-            <Image src="/jotagro-logo.png" alt="J Agro" width={36} height={24} className="object-contain" />
-            <div>
-              <h1 className="font-serif text-lg font-semibold tracking-tight text-ink">J Agro</h1>
-              <p className="text-xs text-ink-muted">Sistema de Picking</p>
-            </div>
-          </div>
+  return (
+    <div className="flex min-h-screen bg-fondo text-texto">
+      {/* Menú lateral: md en adelante. */}
+      <aside className="sticky top-0 hidden h-screen w-60 flex-shrink-0 flex-col overflow-y-auto border-r border-borde bg-tarjeta md:flex">
+        <div className="flex items-center gap-3 px-5 py-5">
+          <Image src="/jotagro-logo.png" alt="" width={36} height={24} className="object-contain" />
+          <span className="font-display text-lg font-semibold tracking-tight text-texto">J Agro</span>
         </div>
 
-        <nav className="flex-1 space-y-8 px-4 py-8">
-          {MENU_GROUPS.map(group => (
-            <div key={group.label}>
-              <div className="px-3 text-xs font-medium uppercase tracking-widest text-ink-faint">
-                {group.label}
+        <nav aria-label="Principal" className="flex-1 px-3 pb-6">
+          <div className="space-y-1">{PRINCIPALES.map(enlaceLateral)}</div>
+          <p className="mt-6 px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-texto-2">Más</p>
+          <div className="space-y-1">{MAS.map(enlaceLateral)}</div>
+        </nav>
+
+        <div className="border-t border-borde px-5 py-4">{cuenta}</div>
+      </aside>
+
+      <main className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
+        <header className="sticky top-0 z-30 border-b border-borde bg-fondo/95 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Image src="/jotagro-logo.png" alt="J Agro" width={30} height={20} className="object-contain md:hidden" />
+                <span className="font-display text-lg font-semibold tracking-tight text-texto">{TITULO[seccion]}</span>
               </div>
-              <div className="mt-3 space-y-0.5">
-                {group.items.map(item => {
-                  const active = activeTab === item.id;
+              <div className="flex items-center gap-2 md:hidden">
+                <InstalarApp variante="barra" />
+                <InactivityCountdown />
+              </div>
+            </div>
+            <ChipFrescura f={frescura?.[seccion]} />
+          </div>
+          {pestanas && (
+            <div className="mx-auto max-w-6xl px-4 sm:px-8 lg:px-12">
+              <div role="tablist" aria-label={TITULO[seccion]} className="-mb-px flex gap-1">
+                {pestanas.map((p) => {
+                  const sel = activeTab === p.tab;
                   return (
                     <button
-                      key={item.id}
-                      onClick={() => handleMenuClick(item.id)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`w-full rounded px-3 py-2 text-left text-sm transition-colors ${
-                        active
-                          ? 'bg-accent font-medium text-ink-inverse'
-                          : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
+                      key={p.tab}
+                      role="tab"
+                      type="button"
+                      aria-selected={sel}
+                      onClick={() => setActiveTab(p.tab)}
+                      className={`min-h-toque border-b-2 px-3 text-sm transition-colors ${
+                        sel ? 'border-verde font-semibold text-verde-oscuro' : 'border-transparent text-texto-2 hover:text-texto'
                       }`}
                     >
-                      {item.label}
-                      {item.enConstruccion && (
-                        <span className="ml-2 text-xs" aria-label="en construcción" title="En construcción">
-                          🚧
-                        </span>
-                      )}
+                      {p.label}
                     </button>
                   );
                 })}
               </div>
             </div>
-          ))}
-        </nav>
+          )}
+        </header>
 
-        <div className="border-t border-line px-6 py-4">
-          <div className="mb-4">
-            <InstalarApp variante="menu" />
-          </div>
-          <p className="truncate text-sm font-medium text-ink" title={usuario?.email}>
-            {usuario?.email || 'Sesión activa'}
-          </p>
-          <div className="mt-2 flex items-center gap-2 text-xs text-ink-muted">
-            <span>Cierre por inactividad en</span>
-            <InactivityCountdown />
-          </div>
-          <div className="mt-2 flex items-center gap-3">
-            <Link
-              href="/cuenta/contrasena"
-              className="text-xs text-ink-muted underline-offset-2 transition-colors hover:text-ink hover:underline"
-            >
-              Cambiar contraseña
-            </Link>
-            <form action={logout} className="flex">
-              <button
-                type="submit"
-                className="text-xs text-ink-muted underline-offset-2 transition-colors hover:text-ink hover:underline"
-              >
-                Cerrar sesión
-              </button>
-            </form>
-          </div>
-        </div>
-      </aside>
-
-      <main className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="rounded p-2 text-ink-muted transition-colors hover:bg-surface-hover"
-            aria-label="Abrir menú"
-          >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
-          <div className="flex items-center gap-2">
-            <Image src="/jotagro-logo.png" alt="J Agro" width={32} height={21} className="object-contain" />
-            <span className="font-serif text-base font-semibold text-ink">J Agro</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <InstalarApp variante="barra" />
-            <InactivityCountdown />
-          </div>
-        </div>
-
-        <div className="flex-1 px-4 py-8 sm:px-8 lg:px-12">
-          <div className="mx-auto max-w-6xl">
+        <div className="flex-1 px-4 py-6 sm:px-8 md:py-8 lg:px-12">
+          <div className="mx-auto max-w-6xl" role={pestanas ? 'tabpanel' : undefined}>
+            {activeTab === 'inicio' && <InicioView />}
             {activeTab === 'gerencia' && <GerenciaView />}
             {activeTab === 'pyg' && <PygView />}
             {activeTab === 'comercial' && <ComercialView />}
@@ -242,6 +321,75 @@ export default function AppShell({ initialTab = 'gerencia' }: { initialTab?: Tab
           </div>
         </div>
       </main>
+
+      {/* Barra inferior: menos de md. */}
+      <nav
+        aria-label="Principal"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-borde bg-tarjeta pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <ul className="grid grid-cols-5">
+          {PRINCIPALES.filter((i) => BARRA.includes(i.seccion)).map((item) => {
+            const activo = item.seccion === seccion;
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={activo ? 'page' : undefined}
+                  className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-xs ${
+                    activo ? 'font-semibold text-verde-oscuro' : 'text-texto-2'
+                  }`}
+                >
+                  <span className={`rounded-full px-3 py-0.5 ${activo ? 'bg-verde-suave' : ''}`}>{item.icono}</span>
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+          <li>
+            <button
+              type="button"
+              onClick={() => setMasAbierto(true)}
+              aria-haspopup="dialog"
+              aria-expanded={masAbierto}
+              className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 text-xs ${
+                masActivo ? 'font-semibold text-verde-oscuro' : 'text-texto-2'
+              }`}
+            >
+              <span className={`rounded-full px-3 py-0.5 ${masActivo ? 'bg-verde-suave' : ''}`}>{ICONOS.mas}</span>
+              Más
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      {masAbierto && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button type="button" aria-label="Cerrar menú" className="absolute inset-0 bg-texto/30" onClick={() => setMasAbierto(false)} />
+          <div
+            ref={hojaRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Más secciones"
+            className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-tarjeta bg-tarjeta px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-display text-base font-semibold">Más</span>
+              <button
+                type="button"
+                onClick={() => setMasAbierto(false)}
+                className="inline-flex min-h-toque min-w-toque items-center justify-center rounded-campo text-texto-2 hover:bg-fondo"
+                aria-label="Cerrar"
+              >
+                {ic('M6 6l12 12M18 6 6 18')}
+              </button>
+            </div>
+            <nav aria-label="Más secciones" className="mt-1 space-y-1">
+              {EN_MAS_MOVIL.map(enlaceLateral)}
+            </nav>
+            <div className="mt-4 border-t border-borde pt-4">{cuenta}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
