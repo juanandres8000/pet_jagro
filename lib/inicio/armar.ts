@@ -29,15 +29,13 @@ import { avanceMes, docsQueVencen, nombreMes, reglasAtencion, sumarMeses, type A
  *    rot_lote sin filtro de bodega).
  *  - P&G: sólo meses con ventana mensual ok, como /api/pyg.
  *
- * Conexión (CLAUDE.md § Trampas del pooler #2): el cliente es max: 1 y dos
- * lecturas concurrentes lo cuelgan. Por eso:
+ * Conexión (CLAUDE.md § Trampas del pooler #2): la concurrencia contra el pooler
+ * la resuelve la cola de lib/pg.ts (conCola), común a toda la app. Aquí sólo se
+ * busca leer poco:
  *  - todo lo que no es rotación sale en UNA consulta (leerTodo), sin los
  *    ensureTable de los stores (las tablas ya existen; un CREATE por visita sobra);
  *  - la rotación (~10 consultas en serie dentro de armarInforme) se memoiza por la
- *    versión de rot_* y sólo se recalcula cuando hay data nueva;
- *  - TODA lectura de este módulo (Inicio y la frescura del encabezado) pasa por
- *    enSerie: nunca hay dos en vuelo a la vez desde aquí, ni siquiera si la página
- *    y /api/inicio coinciden en la misma lambda.
+ *    versión de rot_* y sólo se recalcula cuando hay data nueva.
  */
 
 const horarios = horariosDe(vercel.crons);
@@ -47,17 +45,6 @@ export const ROT_BODEGA = '01';
 export const ROT_DIAS = 30;
 /** Nombre de la bodega por defecto ("Medellín"; en ventas llega como MEDELLIN). */
 export const ROT_BODEGA_NOMBRE = BODEGAS[ROT_BODEGA] ?? `Bodega ${ROT_BODEGA}`;
-
-/**
- * Cola de un solo carril para las lecturas de este módulo: cada tarea arranca
- * cuando terminó la anterior (bien o mal).
- */
-let cola: Promise<unknown> = Promise.resolve();
-function enSerie<T>(tarea: () => Promise<T>): Promise<T> {
-  const p = cola.then(tarea, tarea);
-  cola = p.catch(() => undefined);
-  return p;
-}
 
 /** Ventana de "documentos que vencen pronto" (docsQueVencen). */
 const DIAS_DOCS = 7;
@@ -228,7 +215,7 @@ async function leerTodo(mesAnt: string, anio: string): Promise<Lectura> {
  */
 export async function frescuraSecciones(ahora = new Date()): Promise<Record<Seccion, Frescura> | null> {
   try {
-    const { marcas } = await enSerie(leerMarcas);
+    const { marcas } = await leerMarcas();
     const out = {} as Record<Seccion, Frescura>;
     for (const s of Object.keys(FUENTES_DE) as Seccion[]) out[s] = calcularFrescura(FUENTES_DE[s], marcas, horarios, ahora);
     return out;
@@ -301,14 +288,14 @@ export interface DatosInicio {
 }
 
 /**
- * Llamadas concurrentes en la misma lambda comparten la MISMA promesa, y además
- * pasan por enSerie: ni dos armados ni un armado y la frescura del encabezado
- * consultan a la vez sobre el cliente max: 1.
+ * Single-flight: llamadas concurrentes en la misma lambda comparten la MISMA
+ * promesa, así que no se arma Inicio dos veces a la vez (es ahorro de lecturas;
+ * la seguridad frente al pooler la da la cola de lib/pg.ts).
  */
 let enVuelo: Promise<DatosInicio> | null = null;
 export function armarInicio(): Promise<DatosInicio> {
   if (!enVuelo) {
-    enVuelo = enSerie(() => armar(new Date())).finally(() => {
+    enVuelo = armar(new Date()).finally(() => {
       enVuelo = null;
     });
   }
