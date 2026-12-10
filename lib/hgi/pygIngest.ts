@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type postgres from 'postgres';
 import { getSql as getDb } from '../pg';
 import { hgiFetchPorDefecto, type HgiFetch } from './pygFetch';
 
@@ -96,6 +97,8 @@ export interface ResultadoIngesta {
   creditos: number;
   cuadra: boolean;
   borradas: number;
+  /** Líneas huérfanas de ventanas diarias borradas por una ventana MENSUAL (paso 0). */
+  purgadas: number;
   duracionMs: number;
   estado: 'ok' | 'vacio';
 }
@@ -326,47 +329,13 @@ export async function pygIngest(ventana: Ventana, traer: HgiFetch = hgiFetchPorD
   docs.length = 0;
 
   let borradas = 0;
+  let purgadas = 0;
   try {
     await sql.begin(async (tx) => {
-      for (let i = 0; i < ap.filas.length; i += LOTE_FILAS) {
-        const lotePart = ap.filas.slice(i, i + LOTE_FILAS);
-        await tx`
-          INSERT INTO pyg_movimiento ${tx(
-            lotePart,
-            'id', 'fecha', 'mes', 'periodo', 'anio', 'id_comprobante', 'documento',
-            'cuenta', 'debito', 'credito', 'tercero', 'referencia', 'detalle',
-            'ventana_desde', 'ventana_hasta', 'lote',
-          )}
-          ON CONFLICT (id) DO UPDATE
-            SET fecha = EXCLUDED.fecha,
-                mes = EXCLUDED.mes,
-                periodo = EXCLUDED.periodo,
-                anio = EXCLUDED.anio,
-                id_comprobante = EXCLUDED.id_comprobante,
-                documento = EXCLUDED.documento,
-                cuenta = EXCLUDED.cuenta,
-                debito = EXCLUDED.debito,
-                credito = EXCLUDED.credito,
-                tercero = EXCLUDED.tercero,
-                referencia = EXCLUDED.referencia,
-                detalle = EXCLUDED.detalle,
-                ventana_desde = EXCLUDED.ventana_desde,
-                ventana_hasta = EXCLUDED.ventana_hasta,
-                lote = EXCLUDED.lote,
-                ingestado_en = NOW()
-        `;
-      }
-
-      // Sustitución: lo que ESTA ventana trajo antes y ya no trae fue anulado o
-      // reasignado en HGINet. Acotado por ventana + lote: nunca toca filas de otra.
-      const del = (await tx`
-        DELETE FROM pyg_movimiento
-         WHERE ventana_desde = ${ventana.desde}
-           AND ventana_hasta = ${ventana.hasta}
-           AND lote <> ${lote}
-        RETURNING id
-      `) as unknown as Array<{ id: number }>;
-      borradas = del.length;
+      const r = await escribirMovimiento(tx, ventana, ap, lote);
+      borradas = r.borradas;
+      purgadas = r.purgadas.length;
+      if (r.purgadas.length > 0) console.log(resumenPurga(ventana, r.purgadas));
 
       const cuadra = ap.debitos.toFixed(2) === ap.creditos.toFixed(2);
       await tx`
@@ -402,9 +371,174 @@ export async function pygIngest(ventana: Ventana, traer: HgiFetch = hgiFetchPorD
     creditos: ap.creditos,
     cuadra: ap.debitos.toFixed(2) === ap.creditos.toFixed(2),
     borradas,
+    purgadas,
     duracionMs: Date.now() - t0,
     estado: ap.filas.length === 0 ? 'vacio' : 'ok',
   };
+}
+
+// ------------------------------------------------- escritura y paso 0 ------
+
+/**
+ * Una ventana es MENSUAL si va del día 1 al último día del MISMO mes. Sólo esas
+ * purgan ventanas diarias: una ventana diaria nunca toca filas ajenas.
+ */
+export function esVentanaMensual(v: Ventana): boolean {
+  if (v.desde.slice(0, 7) !== v.hasta.slice(0, 7) || !v.desde.endsWith('-01')) return false;
+  const [y, m] = v.desde.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return v.hasta === `${v.desde.slice(0, 7)}-${String(ultimo).padStart(2, '0')}`;
+}
+
+/** Fracción mínima de las líneas que el mes YA tiene que debe traer la respuesta mensual. */
+export const GUARD_MENSUAL_RATIO = 0.5;
+
+/**
+ * ¿Se acepta la respuesta mensual? `nuevas` = líneas de la respuesta fechadas
+ * DENTRO del mes (sin el arrastre); `existentes` = líneas del mes ya guardadas,
+ * de cualquier ventana. Exige > 0 y ≥ 50 %: una respuesta truncada de HGINet no
+ * puede purgar el mes.
+ */
+export function guardMensualAcepta(nuevas: number, existentes: number): boolean {
+  return nuevas > 0 && nuevas >= GUARD_MENSUAL_RATIO * existentes;
+}
+
+export class GuardMensualError extends Error {}
+
+export interface Purgada {
+  id: number;
+  fecha: string;
+  id_comprobante: string;
+  documento: number;
+  debito: string;
+  credito: string;
+  ventana_desde: string;
+}
+
+/**
+ * Escribe una ventana ya aplanada dentro de la transacción `tx`. NO toca
+ * pyg_ventana_control: eso queda en pygIngest. `tabla` existe sólo para los
+ * tests sobre `__test_*` (CLAUDE.md § Regla dura); en producción es siempre
+ * pyg_movimiento.
+ *
+ * Tres pasos, en este orden:
+ *  1. Si la ventana es mensual, el guard: con la respuesta truncada lanza
+ *     GuardMensualError ANTES de escribir nada (el rollback de la tx lo garantiza).
+ *  2. UPSERT por `id` y DELETE de sustitución de la PROPIA ventana (lote distinto).
+ *  3. Si la ventana es mensual, PASO 0: borra las líneas de VENTANAS DIARIAS del
+ *     mes que esta respuesta ya no trae.
+ *
+ * ============ POR QUÉ EL PASO 0 ============
+ *
+ * El DELETE de sustitución sólo alcanza a la propia ventana, y una ventana diaria
+ * no se vuelve a correr tras salir de los 7 días de pyg_dia. Si un documento se
+ * regraba en HGINet con `id` nuevos (o se anula), sus líneas viejas quedan en la
+ * ventana diaria para siempre y, al ingerir la mensual, se suman a las nuevas.
+ * Medido en nov-2026: 01-195152 tenía 2 líneas (+31,4 M) que descuadraban el mes.
+ *
+ * El filtro por `fecha` no es el criterio (sigue siendo ventana + lote): sólo
+ * ESTRECHA el borrado para que el arrastre de una diaria hacia otro mes (la del
+ * día 30-nov trae líneas del 1-dic) nunca se toque.
+ */
+export async function escribirMovimiento(
+  tx: postgres.TransactionSql,
+  ventana: Ventana,
+  ap: Aplanado,
+  lote: string,
+  tabla = 'pyg_movimiento',
+): Promise<{ borradas: number; purgadas: Purgada[] }> {
+  const t = tx(tabla);
+  const mensual = esVentanaMensual(ventana);
+
+  if (mensual) {
+    const nuevas = ap.filas.length - ap.lineasFueraVentana;
+    const [{ n }] = (await tx`
+      SELECT count(*)::int AS n FROM ${t} WHERE fecha BETWEEN ${ventana.desde} AND ${ventana.hasta}
+    `) as unknown as Array<{ n: number }>;
+    if (!guardMensualAcepta(nuevas, n)) {
+      throw new GuardMensualError(
+        `Guard mensual: la respuesta trae ${nuevas} líneas del mes contra ${n} ya guardadas ` +
+          `(mínimo ${Math.ceil(GUARD_MENSUAL_RATIO * n)} y > 0); no se escribe nada`,
+      );
+    }
+  }
+
+  for (let i = 0; i < ap.filas.length; i += LOTE_FILAS) {
+    const lotePart = ap.filas.slice(i, i + LOTE_FILAS);
+    await tx`
+      INSERT INTO ${t} ${tx(
+        lotePart,
+        'id', 'fecha', 'mes', 'periodo', 'anio', 'id_comprobante', 'documento',
+        'cuenta', 'debito', 'credito', 'tercero', 'referencia', 'detalle',
+        'ventana_desde', 'ventana_hasta', 'lote',
+      )}
+      ON CONFLICT (id) DO UPDATE
+        SET fecha = EXCLUDED.fecha,
+            mes = EXCLUDED.mes,
+            periodo = EXCLUDED.periodo,
+            anio = EXCLUDED.anio,
+            id_comprobante = EXCLUDED.id_comprobante,
+            documento = EXCLUDED.documento,
+            cuenta = EXCLUDED.cuenta,
+            debito = EXCLUDED.debito,
+            credito = EXCLUDED.credito,
+            tercero = EXCLUDED.tercero,
+            referencia = EXCLUDED.referencia,
+            detalle = EXCLUDED.detalle,
+            ventana_desde = EXCLUDED.ventana_desde,
+            ventana_hasta = EXCLUDED.ventana_hasta,
+            lote = EXCLUDED.lote,
+            ingestado_en = NOW()
+    `;
+  }
+
+  // Sustitución: lo que ESTA ventana trajo antes y ya no trae fue anulado o
+  // reasignado en HGINet. Acotado por ventana + lote: nunca toca filas de otra.
+  const del = (await tx`
+    DELETE FROM ${t}
+     WHERE ventana_desde = ${ventana.desde}
+       AND ventana_hasta = ${ventana.hasta}
+       AND lote <> ${lote}
+    RETURNING id
+  `) as unknown as Array<{ id: number }>;
+
+  let purgadas: Purgada[] = [];
+  if (mensual) {
+    // Paso 0 (ver cabecera). Comentarios FUERA del template: un // dentro viaja a Postgres.
+    purgadas = (await tx`
+      DELETE FROM ${t}
+       WHERE ventana_desde = ventana_hasta
+         AND ventana_desde BETWEEN ${ventana.desde} AND ${ventana.hasta}
+         AND fecha BETWEEN ${ventana.desde} AND ${ventana.hasta}
+         AND lote <> ${lote}
+      RETURNING id, fecha::text AS fecha, id_comprobante, documento,
+                debito::text AS debito, credito::text AS credito, ventana_desde::text AS ventana_desde
+    `) as unknown as Purgada[];
+  }
+
+  return { borradas: del.length, purgadas };
+}
+
+/** Log de la purga: total y los documentos con más líneas, para auditar en Vercel. */
+export function resumenPurga(ventana: Ventana, purgadas: Purgada[]): string {
+  const porDoc = new Map<string, { n: number; deb: number; cred: number }>();
+  for (const p of purgadas) {
+    const k = `${p.id_comprobante}-${p.documento}`;
+    const a = porDoc.get(k) ?? { n: 0, deb: 0, cred: 0 };
+    a.n++;
+    a.deb += Number(p.debito);
+    a.cred += Number(p.credito);
+    porDoc.set(k, a);
+  }
+  const top = [...porDoc.entries()]
+    .sort((a, b) => b[1].n - a[1].n)
+    .slice(0, 20)
+    .map(([k, a]) => `${k} (${a.n} lín, D ${a.deb.toFixed(0)} / C ${a.cred.toFixed(0)})`)
+    .join('; ');
+  return (
+    `[pyg] ventana mensual [${ventana.desde} … ${ventana.hasta}]: purgadas ${purgadas.length} líneas ` +
+    `huérfanas de ventanas diarias en ${porDoc.size} documentos — ${top}`
+  );
 }
 
 /** Registra el fallo en el control sin tumbar la corrida que lo reporta. */
