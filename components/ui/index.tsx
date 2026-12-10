@@ -13,12 +13,13 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    // Un solo título por pantalla: el H1 es el del encabezado del shell
+    // (AppShell), que coincide con el menú. `title` queda sólo como nombre
+    // accesible del bloque; aquí se muestran el subtítulo (periodo y fecha de
+    // actualización) y las acciones.
+    <header aria-label={title} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
-          {title}
-        </h1>
-        {subtitle && <p className="mt-2 text-sm text-ink-muted">{subtitle}</p>}
+        {subtitle && <p className="text-sm text-ink-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

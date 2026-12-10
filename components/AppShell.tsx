@@ -127,7 +127,7 @@ const TITULO: Record<Seccion, string> = {
 /** Pestañas internas de las secciones que agrupan dos vistas. */
 const PESTANAS: Partial<Record<Seccion, Array<{ tab: Tab; label: string }>>> = {
   ventas: [
-    { tab: 'gerencia', label: 'Gerencia' },
+    { tab: 'gerencia', label: 'Resumen' },
     { tab: 'comercial', label: 'Ventas por zona' },
   ],
   cobros: [
@@ -275,7 +275,12 @@ export default function AppShell({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Image src="/jotagro-logo.png" alt="J Agro" width={30} height={20} className="object-contain md:hidden" />
-                <span className="font-display text-lg font-semibold tracking-tight text-texto">{TITULO[seccion]}</span>
+                {/* Un solo título por pantalla: éste es el H1, salvo en Inicio, donde lo es el saludo. */}
+                {seccion === 'inicio' ? (
+                  <span className="font-display text-lg font-semibold tracking-tight text-texto">{TITULO[seccion]}</span>
+                ) : (
+                  <h1 className="font-display text-lg font-semibold tracking-tight text-texto">{TITULO[seccion]}</h1>
+                )}
               </div>
               <div className="flex items-center gap-2 md:hidden">
                 <InstalarApp variante="barra" />

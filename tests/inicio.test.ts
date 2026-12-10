@@ -14,7 +14,7 @@ import {
   proximaEjecucion,
   FUENTES_DE,
 } from '../lib/inicio/frescura';
-import { avanceMes, docsQueVencen, reglasAtencion, sumarMeses, type InsumosAtencion } from '../lib/inicio/reglas';
+import { avanceMes, docsQueVencen, nombreSaludo, reglasAtencion, sumarMeses, type InsumosAtencion } from '../lib/inicio/reglas';
 import { formatMonto, formatPct } from '../lib/format';
 
 const nb = (s: string) => s.replace(/ /g, ' ');
@@ -173,4 +173,12 @@ test('formatMonto y formatPct en es-CO', () => {
   assert.equal(nb(formatMonto(950_000)), '$ 950.000');
   assert.equal(nb(formatPct(0.4531)), '45,3 %');
   assert.equal(nb(formatPct(0.3426, 0)), '34 %');
+});
+
+test('nombreSaludo: perfil primero; si no, la parte local del correo capitalizada', () => {
+  assert.equal(nombreSaludo('Ana Pérez', 'gerencia@x.co'), 'Ana Pérez');
+  assert.equal(nombreSaludo(undefined, 'gerencia@jotagro.com'), 'Gerencia');
+  assert.equal(nombreSaludo('  ', 'compras@x.co'), 'Compras');
+  assert.equal(nombreSaludo(undefined, ''), '');
+  assert.ok(!nombreSaludo(undefined, 'a@b.co').includes('@'));
 });

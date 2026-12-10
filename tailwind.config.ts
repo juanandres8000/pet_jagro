@@ -12,7 +12,7 @@ const config: Config = {
       colors: {
         // Fondo de la aplicación: crema editorial.
         cream: {
-          DEFAULT: '#FAF8F5',
+          DEFAULT: '#F6F7F4',
         },
         // Superficies elevadas (cards, tablas, sidebar).
         // Escala de claro a oscuro: surface → cream → surface-hover → surface-muted.
@@ -20,39 +20,41 @@ const config: Config = {
         // el fondo de la app (headers de tabla, paneles, tracks de barras).
         surface: {
           DEFAULT: '#FFFFFF',
-          muted: '#F3F0EA',
-          hover: '#F5F2EC',
+          muted: '#EBEFE8',
+          hover: '#F0F3EE',
         },
         // Bordes y divisores.
         line: {
-          DEFAULT: '#E8E4DD',
-          strong: '#D8D3C9',
+          DEFAULT: '#E1E5DE',
+          strong: '#CDD3CA',
         },
         // Texto.
         ink: {
-          DEFAULT: '#1A1A18',
-          muted: '#6B6860',
-          faint: '#9A968C',
-          inverse: '#FAF8F5',
+          DEFAULT: '#17211B',
+          muted: '#5B665F',
+          // ≥ 4,5:1 también sobre surface-muted (antes #9A968C, 2,9:1).
+          faint: '#616B64',
+          inverse: '#F6F7F4',
         },
         // Único acento de la marca: verde oscuro.
         accent: {
-          DEFAULT: '#1E4D3B',
-          dark: '#163A2C',
+          DEFAULT: '#1F5A43',
+          dark: '#123A2A',
           light: '#2A6B52',
-          soft: '#ECF1EE',
+          soft: '#E7F0EA',
         },
         // Estados apagados, para badges y alertas.
         warn: {
-          DEFAULT: '#8A6A2F',
-          soft: '#F7F1E4',
+          DEFAULT: '#6B4700',
+          soft: '#FCF2DA',
         },
         danger: {
-          DEFAULT: '#8C3A32',
-          soft: '#F8EDEB',
+          DEFAULT: '#A3302A',
+          soft: '#FBEAE8',
         },
         // ── Paleta del layout nuevo (shell + Inicio). Espejo en globals.css. ──
-        // Las vistas existentes siguen con los tokens de arriba.
+        // Los tokens de arriba (cream, surface, ink, accent, warn, danger) apuntan a
+        // esta misma paleta, así las vistas existentes la heredan sin tocarlas.
         fondo: '#F6F7F4',
         tarjeta: '#FFFFFF',
         borde: '#E1E5DE',
@@ -92,7 +94,8 @@ const config: Config = {
       fontFamily: {
         // Space Grotesk: títulos y cifras del shell nuevo y de Inicio.
         display: ['var(--font-display)', 'system-ui', 'sans-serif'],
-        serif: ['var(--font-serif)', 'Georgia', 'serif'],
+        // `font-serif` de las vistas existentes ahora es Space Grotesk (un solo estilo).
+        serif: ['var(--font-display)', 'system-ui', 'sans-serif'],
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       boxShadow: {

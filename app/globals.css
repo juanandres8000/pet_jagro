@@ -5,27 +5,27 @@
 :root {
   /* Paleta editorial neutra. Espejo de los tokens de tailwind.config.ts —
      mantener ambos en sync; los componentes usan las clases de Tailwind. */
-  --cream: #FAF8F5;
+  --cream: #F6F7F4;
   --surface: #FFFFFF;
-  --surface-hover: #F5F2EC;
-  --surface-muted: #F3F0EA;
+  --surface-hover: #F0F3EE;
+  --surface-muted: #EBEFE8;
 
-  --line: #E8E4DD;
-  --line-strong: #D8D3C9;
+  --line: #E1E5DE;
+  --line-strong: #CDD3CA;
 
-  --ink: #1A1A18;
-  --ink-muted: #6B6860;
-  --ink-faint: #9A968C;
+  --ink: #17211B;
+  --ink-muted: #5B665F;
+  --ink-faint: #616B64;
 
   /* Único acento. */
-  --accent: #1E4D3B;
-  --accent-dark: #163A2C;
-  --accent-soft: #ECF1EE;
+  --accent: #1F5A43;
+  --accent-dark: #123A2A;
+  --accent-soft: #E7F0EA;
 
-  --warn: #8A6A2F;
-  --warn-soft: #F7F1E4;
-  --danger: #8C3A32;
-  --danger-soft: #F8EDEB;
+  --warn: #6B4700;
+  --warn-soft: #FCF2DA;
+  --danger: #A3302A;
+  --danger-soft: #FBEAE8;
 
   /* Layout nuevo (shell + Inicio). Espejo de tailwind.config.ts. */
   --fondo: #F6F7F4;

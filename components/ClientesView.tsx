@@ -110,12 +110,16 @@ export default function ClientesView({ initialSearch = '' }: ClientesViewProps) 
   ];
 
   const subtitle = loading
-    ? 'Cargando terceros desde HGINet…'
+    ? 'Cargando terceros…'
     : error
     ? `No se pudieron cargar: ${error}`
     : aviso
     ? aviso
-    : `Terceros en vivo desde HGINet${stale ? ' · datos en caché (reintentando actualización)' : ''}`;
+    : // Coherente con el indicador de frescura del encabezado: la lista es la
+      // copia de la última actualización, no una consulta en vivo.
+      `${clientes.length.toLocaleString('es-CO')} terceros de HGINet, según la última actualización${
+        stale ? ' · la siguiente actualización está pendiente' : ''
+      }`;
 
   return (
     <div className="space-y-8">

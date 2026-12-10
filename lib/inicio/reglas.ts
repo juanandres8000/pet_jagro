@@ -174,3 +174,15 @@ export function avanceMes(venta: number, ventaAnterior: number | null, hoy: stri
     pctDelAnterior: ventaAnterior && ventaAnterior > 0 ? venta / ventaAnterior : null,
   };
 }
+
+/**
+ * Nombre para el saludo: el del perfil si existe; si no, la parte del correo
+ * antes de la @ con mayúscula inicial (gerencia@… → "Gerencia"). Nunca el correo.
+ */
+export function nombreSaludo(nombre: string | undefined | null, email: string | undefined | null): string {
+  const n = (nombre ?? '').trim();
+  if (n) return n;
+  const local = (email ?? '').split('@')[0].trim();
+  if (!local) return '';
+  return local.charAt(0).toLocaleUpperCase('es') + local.slice(1);
+}

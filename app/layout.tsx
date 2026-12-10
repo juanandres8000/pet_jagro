@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Fraunces, Space_Grotesk } from "next/font/google";
+import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 
@@ -7,15 +7,6 @@ const inter = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
-});
-
-// Serif editorial para títulos de página y headings de sección.
-// Sin `axes`: next/font sólo los admite en fuentes variables (sin `weight` fijo).
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-serif",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
 });
 
 // Títulos y cifras del shell nuevo y de Inicio (clase `font-display`).
@@ -52,7 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${inter.variable} ${fraunces.variable} ${spaceGrotesk.variable}`}>
+    <html lang="es" className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <body className="font-sans">
         <script dangerouslySetInnerHTML={{ __html: capturarInstalacion }} />
         <ThemeProvider>{children}</ThemeProvider>

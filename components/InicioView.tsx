@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useUsuario } from '@/components/UsuarioContext';
 import { formatMonto, formatPct, formatPrice } from '@/lib/format';
 import type { DatosInicio } from '@/lib/inicio/armar';
-import { ETIQUETA_URGENCIA, type Urgencia } from '@/lib/inicio/reglas';
+import { ETIQUETA_URGENCIA, nombreSaludo, type Urgencia } from '@/lib/inicio/reglas';
 
 /**
  * Inicio: resumen del día. Todo llega armado de /api/inicio, que sólo lee lo que
@@ -15,6 +15,8 @@ import { ETIQUETA_URGENCIA, type Urgencia } from '@/lib/inicio/reglas';
 
 const MESES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const num = (n: number, d = 0) => n.toLocaleString('es-CO', { maximumFractionDigits: d });
+/** Cifra sobre cada barra de "Ventas por mes": millones sin decimales (1.234). */
+const millones = (v: number) => num(Math.round(v / 1e6));
 
 const CHIP: Record<Urgencia, string> = {
   urgente: 'bg-rojo-suave text-rojo-chip',
@@ -38,13 +40,47 @@ const Flecha = () => (
   </svg>
 );
 
-function Tarjeta({ href, titulo, valor, valorTitle, children, enlace }: { href: string; titulo: string; valor: string; valorTitle?: string; children: ReactNode; enlace: string }) {
+function Tarjeta({
+  href,
+  titulo,
+  valor,
+  valorTitle,
+  children,
+  enlace,
+  ayuda,
+}: {
+  href: string;
+  titulo: string;
+  valor: string;
+  valorTitle?: string;
+  children: ReactNode;
+  enlace: string;
+  /** Detalle que no cabe en la tarjeta: lo lee el lector de pantalla y aparece al pasar el puntero por el ícono. */
+  ayuda?: string;
+}) {
+  const idAyuda = useId();
   return (
     <Link
       href={href}
+      aria-describedby={ayuda ? idAyuda : undefined}
       className="group flex flex-col rounded-tarjeta border border-borde bg-tarjeta p-5 transition-colors hover:border-verde focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde"
     >
-      <span className="text-sm font-medium text-texto-2">{titulo}</span>
+      <span className="flex items-center gap-1.5 text-sm font-medium text-texto-2">
+        {titulo}
+        {ayuda && (
+          <span title={ayuda} className="inline-flex text-texto-2" aria-hidden="true">
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path strokeLinecap="round" d="M12 11v5M12 8h.01" />
+            </svg>
+          </span>
+        )}
+      </span>
+      {ayuda && (
+        <span id={idAyuda} className="sr-only">
+          {ayuda}
+        </span>
+      )}
       <span className="mt-2 font-display text-3xl font-semibold tracking-tight text-texto tabular" title={valorTitle}>
         {valor}
       </span>
@@ -60,12 +96,13 @@ function SinDato({ texto = 'Sin dato disponible' }: { texto?: string }) {
   return <p className="text-sm text-texto-2">{texto}</p>;
 }
 
-function Seccion({ titulo, children, id }: { titulo: string; children: ReactNode; id: string }) {
+function Seccion({ titulo, subtitulo, children, id }: { titulo: string; subtitulo?: string; children: ReactNode; id: string }) {
   return (
     <section aria-labelledby={id} className="rounded-tarjeta border border-borde bg-tarjeta p-5">
       <h2 id={id} className="font-display text-lg font-semibold tracking-tight text-texto">
         {titulo}
       </h2>
+      {subtitulo && <p className="mt-0.5 text-sm text-texto-2">{subtitulo}</p>}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -83,6 +120,12 @@ function VentasPorMes({ s }: { s: DatosInicio['serieAnio'] }) {
           return (
             <div key={m.mes} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={etiqueta}>
               {m.enCurso && <span className="text-[11px] font-medium text-texto-2">parcial</span>}
+              {/* En pantallas angostas la cifra va en vertical para que 12 columnas no se pisen. */}
+              {!m.sinDatos && (
+                <span className="whitespace-nowrap font-display text-[10px] font-medium leading-none text-texto tabular max-sm:rotate-180 max-sm:[writing-mode:vertical-rl] sm:text-[11px]">
+                  {millones(m.venta)}
+                </span>
+              )}
               <div
                 className={`w-full max-w-[36px] rounded-t ${m.enCurso ? 'border border-dashed border-verde bg-verde-suave' : 'bg-verde'}`}
                 style={{ height: `${m.sinDatos ? 0 : Math.max(2, (m.venta / max) * 100)}%` }}
@@ -177,7 +220,7 @@ export default function InicioView() {
     };
   }, []);
 
-  const quien = usuario?.nombre || usuario?.email || '';
+  const quien = nombreSaludo(usuario?.nombre, usuario?.email);
 
   return (
     <div className="space-y-6">
@@ -229,6 +272,7 @@ export default function InicioView() {
                     Sin dato de {d.ventas.nombreMesAnterior} para comparar. Día {d.ventas.dia} de {d.ventas.diasMes}.
                   </p>
                 )}
+                <p className="text-xs">Incluye mostrador, igual que Resumen.</p>
               </Tarjeta>
             ) : (
               <Tarjeta href="/ventas" titulo="Ventas del mes" valor="—" enlace="Ver ventas">
@@ -275,18 +319,16 @@ export default function InicioView() {
                 titulo="Inventario"
                 valor={d.inventario.diasInventario === null ? '—' : `${num(d.inventario.diasInventario, 1)} días`}
                 enlace="Ver inventario"
+                ayuda={`Días en inventario de la bodega ${d.inventario.bodegaNombre}, ${MESES_CORTO[Number(d.inventario.desde.slice(5, 7)) - 1]}–${
+                  MESES_CORTO[Number(d.inventario.hasta.slice(5, 7)) - 1]
+                }. Valor con la existencia de todas las bodegas. ${
+                  d.inventario.pedidosPendientes === null
+                    ? 'Pedidos pendientes: sin dato.'
+                    : `${num(d.inventario.pedidosPendientes)} pedidos pendientes.`
+                }`}
               >
                 <p>
                   Valor a costo <span className="font-medium text-texto tabular">{formatMonto(d.inventario.valorCosto)}</span>
-                </p>
-                <p>
-                  {d.inventario.pedidosPendientes === null
-                    ? 'Pedidos pendientes: sin dato'
-                    : `${num(d.inventario.pedidosPendientes)} pedidos pendientes`}
-                </p>
-                <p className="text-xs">
-                  Días en inventario de la bodega {d.inventario.bodegaNombre}, {MESES_CORTO[Number(d.inventario.desde.slice(5, 7)) - 1]}–
-                  {MESES_CORTO[Number(d.inventario.hasta.slice(5, 7)) - 1]}. Valor con la existencia de todas las bodegas.
                 </p>
               </Tarjeta>
             ) : (
@@ -323,10 +365,10 @@ export default function InicioView() {
           </Seccion>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Seccion titulo={`Ventas por mes, ${d.serieAnio.anio}`} id="inicio-serie">
+            <Seccion titulo={`Ventas por mes, ${d.serieAnio.anio}`} subtitulo="En millones de pesos, venta neta" id="inicio-serie">
               <VentasPorMes s={d.serieAnio} />
             </Seccion>
-            <Seccion titulo={`Venta del año por zona, ${d.serieAnio.anio}`} id="inicio-zonas">
+            <Seccion titulo={`Venta del año por zona, ${d.serieAnio.anio}`} subtitulo="Sin mostrador, como en Ventas por zona" id="inicio-zonas">
               <VentaPorZona zonas={d.zonasAnio} />
             </Seccion>
           </div>
