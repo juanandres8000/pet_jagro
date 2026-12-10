@@ -18,7 +18,7 @@ Sistema de gestión de picking y distribución para productos veterinarios. Demo
 - `lib/mockData.ts` → Datos simulados (orders, products, deliveries)
 - `lib/pg.ts` → Cliente Postgres compartido (postgres.js). **Único punto de conexión**
 - `lib/db.ts` → Conexión lazy; delega en `lib/pg.ts`
-- `app/globals.css` → Tema azul pastel
+- `app/globals.css` → Tokens del tema (espejo de `tailwind.config.ts`)
 
 ## Módulos
 Nav agrupado (`MENU_GROUPS` en `app/page.tsx`):
@@ -460,6 +460,9 @@ vuelo sobre un socket; ahora 1 por conexión (`tests/pg.test.ts`, opt-in con
 - Dentro de un `sql.begin`, usar **siempre** `tx`. Esperar una query del `sql`
   de fuera dentro de la transacción toma un segundo permiso; con los tres
   tomados así, se bloquea.
+- `lib/inicio` (Inicio y la frescura del encabezado) no tiene cola propia: usa
+  la de `lib/pg.ts`. Sólo conserva el single-flight de `armarInicio`, que evita
+  armar Inicio dos veces a la vez (ahorro de lecturas, no seguridad).
 - Las lecturas en serie siguen siendo lo recomendado (son rápidas sobre índice
   y no compiten por los 3 permisos); `Promise.all` ya no cuelga, sólo espera
   turno. Para llamadas **a HGINet** el `Promise.all` siempre fue válido.
@@ -523,30 +526,47 @@ DATABASE_URL=postgresql://postgres.<PROJECT_REF>:<PASSWORD>@aws-0-us-east-1.pool
   entre la corrida de las 23:00 y la de las 11:00 sin que una visita dispare el rebuild.
 
 ## Tema Visual
-Estilo editorial/corporativo sobrio. **Un solo acento: verde oscuro.** El azul
-pastel anterior (`#7CB9E8`) se eliminó por completo.
+Estilo sobrio de tablero. **Un solo acento: verde.** Desde el layout nuevo hay
+**un solo estilo** en toda la app: los tokens históricos (`cream`, `surface`,
+`ink`, `accent`, `warn`, `danger`) apuntan a la paleta nueva, así que las vistas
+existentes la heredan sin tocarlas. El login (JumpLight) no cambia.
 
 Tokens en `tailwind.config.ts` (espejados como CSS vars en `app/globals.css`).
 **Usa las clases de Tailwind — no metas hex sueltos en componentes.**
 
-| Token | Hex | Uso |
-|---|---|---|
-| `cream` | `#FAF8F5` | Fondo de la app |
-| `surface` | `#FFFFFF` | Cards, tablas, sidebar |
-| `surface-hover` | `#F5F2EC` | Hover de fila / de botón |
-| `surface-muted` | `#F3F0EA` | Headers de tabla, paneles, tracks de barras |
-| `line` | `#E8E4DD` | Bordes y divisores |
-| `ink` | `#1A1A18` | Texto principal |
-| `ink-muted` | `#6B6860` | Texto secundario |
-| `ink-faint` | `#9A968C` | Texto terciario |
-| `accent` | `#1E4D3B` | Activo, links, botones primarios, KPIs |
-| `warn` | `#8A6A2F` | Alertas medias (ámbar apagado) |
-| `danger` | `#8C3A32` | Alertas severas (rojo apagado) |
+| Token | Alias del shell nuevo | Hex | Uso |
+|---|---|---|---|
+| `cream` | `fondo` | `#F6F7F4` | Fondo de la app |
+| `surface` | `tarjeta` | `#FFFFFF` | Cards, tablas, sidebar |
+| `surface-hover` | | `#F0F3EE` | Hover de fila / de botón |
+| `surface-muted` | | `#EBEFE8` | Headers de tabla, paneles, tracks de barras |
+| `line` | `borde` | `#E1E5DE` | Bordes y divisores |
+| `ink` | `texto` | `#17211B` | Texto principal |
+| `ink-muted` | `texto-2` | `#5B665F` | Texto secundario |
+| `ink-faint` | | `#616B64` | Texto terciario (antes `#9A968C`, 2,9:1: no llegaba a 4,5) |
+| `accent` | `verde` | `#1F5A43` | Activo, links, botones primarios, KPIs |
+| `accent-dark` | `verde-oscuro` | `#123A2A` | Texto sobre `accent-soft` |
+| `accent-soft` | `verde-suave` | `#E7F0EA` | Ítem activo del menú, chip de frescura |
+| `warn` / `warn-soft` | `ambar-texto` / `ambar-suave` | `#6B4700` / `#FCF2DA` | «Esta semana», frescura vieja |
+| `danger` / `danger-soft` | `rojo` / `rojo-suave` | `#A3302A` / `#FBEAE8` | «Urgente» (texto de chip `rojo-chip` `#8A211C`) |
+| | `azul-texto` / `azul-suave` | `#1D4F8C` / `#E8F0FA` | «Para saber», «Pronto» |
 
-Escala de superficies, de clara a oscura: `surface` (#FFFFFF) → `cream`
-(#FAF8F5) → `surface-hover` (#F5F2EC) → `surface-muted` (#F3F0EA).
-`surface-muted` es un paso más oscuro que `cream` a propósito, para que se lea
-también sobre el fondo de la app; usa `surface-hover` para hovers, no `muted`.
+Contraste de todos los pares de texto ≥ 4,5:1 (texto/fondo 15,4; texto-2/tarjeta
+6,0; ámbar 7,5; rojo-chip 7,8; azul 7,2). Radios: 14 px tarjetas
+(`rounded-tarjeta`), 10 px campos (`rounded-campo`), píldoras 999 px. Objetivos
+táctiles de 44 px mínimo (`min-h-toque`).
+
+Escala de superficies, de clara a oscura: `surface` → `cream` → `surface-hover`
+→ `surface-muted`. `surface-muted` es un paso más oscuro que `cream` a
+propósito, para que se lea también sobre el fondo de la app.
+
+### Encabezado: un solo H1 por pantalla
+El encabezado del shell (`components/AppShell.tsx`) es el ÚNICO `<h1>`: lleva el
+nombre de la sección del menú (Ventas, Cobros, Inventario, Clientes, Resultados,
+Descuentos de laboratorios, Conciliación bancaria) y el indicador de frescura. En
+Inicio el H1 es el saludo. `PageHeader` ya no pinta H1: su `title` queda como
+`aria-label` y conserva subtítulos (periodo, fecha de corte) y acciones. En
+Ventas, la pestaña que antes se llamaba «Gerencia» se llama **«Resumen»**.
 
 ### Zonas de entrega: retiradas de la UI
 No hay badge de zona en ningún módulo. Las 6 `DeliveryZone` son herencia de la
@@ -577,9 +597,11 @@ vez por nombre; nunca lanza.
   `scripts/rebuild-meses.ts` (que ahora salta sólo los meses ya por vendedor).
 
 ### Tipografía
-- **Fraunces** (serif) → títulos de página y headings de sección: `font-serif`
+- **Space Grotesk** → títulos y cifras: `font-display`. `font-serif` también
+  apunta a Space Grotesk, así los headings de las vistas existentes la heredan
+  (Fraunces se retiró).
 - **Inter** (sans) → body, datos, tablas (default en `<body>`)
-- Ambas vía `next/font/google` en `app/layout.tsx` (vars `--font-serif` / `--font-sans`)
+- Ambas vía `next/font/google` en `app/layout.tsx` (vars `--font-display` / `--font-sans`)
 - Cifras en KPIs y columnas numéricas: clase `.tabular` (tabular-nums), definida en `globals.css`
 
 ### Primitivos
