@@ -113,33 +113,49 @@ function VentasPorMes({ s }: { s: DatosInicio['serieAnio'] }) {
   const enCurso = s.meses.find((m) => m.enCurso);
   return (
     <>
-      <div className="flex h-48 items-end gap-1.5 sm:gap-2" aria-hidden="true">
+      {/*
+        UNA rejilla de 12 columnas iguales (minmax(0,1fr), así ninguna crece por su
+        texto): cada columna apila su cifra, su barra y su mes, y quedan alineados.
+        La zona de barras reserva 2,25rem arriba para la cifra: la barra más alta
+        mide el resto, así nada se sale de la tarjeta. «parcial» no cabe en una
+        columna (~25 px a 390 px) sin volverse ilegible: va como leyenda, con la
+        misma muestra punteada que la barra del mes en curso.
+      */}
+      {enCurso && (
+        <p className="mb-2 flex items-center justify-end gap-1.5 text-xs text-texto-2" aria-hidden="true">
+          <span className="inline-block h-3 w-3 rounded-sm border border-dashed border-verde bg-verde-suave" />
+          parcial: {MESES_CORTO[Number(enCurso.mes.slice(5, 7)) - 1]}, mes en curso
+        </p>
+      )}
+      {/*
+        Tamaños relativos al ANCHO DEL GRÁFICO (container query, unidad cqw), no al
+        de la ventana: a 1024 px la tarjeta va a media pantalla y los tamaños de `lg`
+        hacían que las cifras se pisaran. clamp: se achica antes de desbordar.
+      */}
+      <div className="[container-type:inline-size]">
+      <div className="grid grid-cols-12 gap-x-[clamp(2px,1cqw,8px)]" aria-hidden="true" data-grafico="ventas-por-mes">
         {s.meses.map((m) => {
           const i = Number(m.mes.slice(5, 7)) - 1;
           const etiqueta = `${MESES_CORTO[i]}: ${m.sinDatos ? 'sin datos' : formatPrice(m.venta)}${m.enCurso ? ' (parcial, mes en curso)' : m.parcial ? ' (incompleto)' : ''}`;
+          const fraccion = m.sinDatos ? 0 : Math.max(0.01, m.venta / max);
           return (
-            <div key={m.mes} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={etiqueta}>
-              {m.enCurso && <span className="text-[11px] font-medium text-texto-2">parcial</span>}
-              {/* En pantallas angostas la cifra va en vertical para que 12 columnas no se pisen. */}
-              {!m.sinDatos && (
-                <span className="whitespace-nowrap font-display text-[10px] font-medium leading-none text-texto tabular max-sm:rotate-180 max-sm:[writing-mode:vertical-rl] sm:text-[11px]">
-                  {millones(m.venta)}
-                </span>
-              )}
-              <div
-                className={`w-full max-w-[36px] rounded-t ${m.enCurso ? 'border border-dashed border-verde bg-verde-suave' : 'bg-verde'}`}
-                style={{ height: `${m.sinDatos ? 0 : Math.max(2, (m.venta / max) * 100)}%` }}
-              />
+            <div key={m.mes} className="flex min-w-0 flex-col items-center" title={etiqueta} data-mes={m.mes}>
+              <div className="flex h-48 w-full min-w-0 flex-col items-center justify-end gap-0.5">
+                {!m.sinDatos && (
+                  <span className="max-w-full whitespace-nowrap font-display text-[clamp(6px,2.5cqw,11px)] font-medium leading-none tracking-tight text-texto tabular">
+                    {millones(m.venta)}
+                  </span>
+                )}
+                <div
+                  className={`w-full max-w-[36px] rounded-t ${m.enCurso ? 'border border-dashed border-verde bg-verde-suave' : 'bg-verde'}`}
+                  style={{ height: `calc((100% - 2.25rem) * ${fraccion.toFixed(4)})` }}
+                />
+              </div>
+              <span className="mt-1.5 w-full whitespace-nowrap text-center text-[clamp(7px,2.9cqw,11px)] text-texto-2">{MESES_CORTO[i]}</span>
             </div>
           );
         })}
       </div>
-      <div className="mt-1.5 flex gap-1.5 sm:gap-2" aria-hidden="true">
-        {s.meses.map((m) => (
-          <span key={m.mes} className="flex-1 text-center text-[11px] text-texto-2">
-            {MESES_CORTO[Number(m.mes.slice(5, 7)) - 1]}
-          </span>
-        ))}
       </div>
       {enCurso && (
         <p className="mt-3 text-xs text-texto-2">

@@ -182,3 +182,27 @@ test('nombreSaludo: perfil primero; si no, la parte local del correo capitalizad
   assert.equal(nombreSaludo(undefined, ''), '');
   assert.ok(!nombreSaludo(undefined, 'a@b.co').includes('@'));
 });
+
+/**
+ * Gráfico «Ventas por mes» (components/InicioView.tsx). El componente es .tsx y
+ * node no lo importa, así que se fija su ESTRUCTURA en el fuente: una sola rejilla
+ * de 12 columnas iguales donde cada columna apila cifra, barra y mes. La regresión
+ * que evita: columnas flex-1 que crecían por su texto (la de diciembre se salía de
+ * la tarjeta) y una fila de meses aparte que quedaba corrida respecto a las barras.
+ * La verificación visual (posiciones medidas en 1440/1024/390 px) va en las capturas.
+ */
+test('Ventas por mes: una rejilla de 12 columnas con cifra, barra y mes en la misma columna', () => {
+  const fuente = readFileSync(new URL('../components/InicioView.tsx', import.meta.url), 'utf8');
+  const ini = fuente.indexOf('function VentasPorMes');
+  const fin = fuente.indexOf('va en curso:', ini);
+  const grafico = fuente.slice(ini, fin);
+  // Una sola rejilla de 12 columnas (grid-cols-12 = repeat(12, minmax(0, 1fr))).
+  assert.equal((grafico.match(/grid-cols-12/g) ?? []).length, 1);
+  assert.doesNotMatch(grafico, /flex-1/, 'nada de columnas flex-1 que crezcan por su contenido');
+  // El mes se pinta DENTRO del map de columnas, no en una segunda fila.
+  assert.equal((grafico.match(/\{s\.meses\.map/g) ?? []).length, 1);
+  assert.match(grafico, /min-w-0/);
+  assert.match(grafico, /MESES_CORTO\[i\]\}<\/span>/);
+  // La barra más alta deja sitio para la cifra y «parcial»: nunca 100 % del alto.
+  assert.match(grafico, /calc\(\(100% - 2\.25rem\) \*/);
+});
