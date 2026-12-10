@@ -61,7 +61,7 @@ async function correrVentana(v: Ventana, motivo: string): Promise<ResultadoInges
   const r = await pygIngest(v);
   console.log(
     `[pyg] ventana [${v.desde} … ${v.hasta}] ok: ${r.lineas} líneas, ${r.documentos} docs, ` +
-      `cuadra=${r.cuadra}, ${((Date.now() - t0) / 1000).toFixed(1)}s`,
+      `cuadra=${r.cuadra}, borradas=${r.borradas}, purgadas=${r.purgadas}, ${((Date.now() - t0) / 1000).toFixed(1)}s`,
   );
   return r;
 }
@@ -84,34 +84,30 @@ export async function refreshPygCuentas() {
 // ------------------------------------------------------ pyg_backfill ------
 
 /**
- * Elige la ventana MENSUAL que toca ingestar.
+ * Elige la ventana MENSUAL que toca ingestar: el mes cerrado MÁS ANTIGUO que no
+ * tenga ventana mensual `ok`/`vacio` y al que le queden intentos.
  *
- * Prioridad:
- *  1. Meses en error con intentos < MAX_INTENTOS (del más reciente al más viejo):
- *     un fallo transitorio de HGINet no debe empujar el mes al final de la cola.
- *  2. Meses cerrados sin fila ok, del MÁS RECIENTE al más viejo — igual que
- *     elegirMes de ventasMensual: así el módulo sirve desde la primera corrida
- *     en vez de esperar a que el backfill llegue al presente.
+ * Orden cronológico a propósito (antes era del más reciente al más viejo): el
+ * paso 0 de pygIngest purga sólo dentro del mes, pero cada mensual también
+ * re-asigna las líneas de su día 1 que llegaron como arrastre de la diaria del
+ * último día del mes anterior. Yendo ago → sep → oct → nov, cada mes queda dueño
+ * de lo suyo antes de que el siguiente lo mire.
+ *
+ * Un mes en `error` o `pendiente` (lambda muerto a mitad) se reintenta hasta
+ * MAX_INTENTOS; agotado, se salta para no bloquear a los siguientes. Antes un
+ * `pendiente` con intentos < 3 no se elegía nunca.
  */
 export function elegirMesBackfill(
   control: FilaControl[],
   hoy: string,
 ): { mes: string; motivo: string } | null {
   const porClave = new Map(control.map((c) => [claveVentana(c.desde, c.hasta), c]));
-  const cerrados = mesesCerrados(hoy);
-
-  for (const mes of cerrados) {
+  for (const mes of [...mesesCerrados(hoy)].reverse()) {
     const c = porClave.get(claveVentana(`${mes}-01`, finDeMes(mes)));
-    if (c && c.estado === 'error' && c.intentos < MAX_INTENTOS) {
-      return { mes, motivo: `reintento ${c.intentos + 1}/${MAX_INTENTOS} tras error` };
-    }
-  }
-  for (const mes of cerrados) {
-    const c = porClave.get(claveVentana(`${mes}-01`, finDeMes(mes)));
-    if (!c || (c.estado !== 'ok' && c.estado !== 'vacio' && c.intentos >= MAX_INTENTOS)) {
-      if (c && c.intentos >= MAX_INTENTOS) continue; // agotado, no reintentar en bucle
-      return { mes, motivo: 'mes cerrado sin ingestar' };
-    }
+    if (!c) return { mes, motivo: 'mes cerrado sin ingestar' };
+    if (c.estado === 'ok' || c.estado === 'vacio') continue;
+    if (c.intentos >= MAX_INTENTOS) continue; // agotado: no reintentar en bucle
+    return { mes, motivo: `reintento ${c.intentos + 1}/${MAX_INTENTOS} tras ${c.estado}` };
   }
   return null;
 }
@@ -132,26 +128,28 @@ function pendientesBackfill(control: FilaControl[], hoy: string): number {
  * + 17 INSERT por lotes) con un pico de 550 MB. Dos en la misma invocación se
  * acercarían demasiado al maxDuration de 300s.
  *
- * ══ SU CRON YA SE RETIRÓ ══════════════════════════════════════════════════
+ * ══ CRON: CADA HORA DE 02 A 09 UTC, MINUTO :47 ═══════════════════════════
  *
- * El backfill terminó el 2026-08-25: 2026-01 … 2026-07 quedaron en `ok` y la
- * entrada `?dataset=pyg_backfill` salió de `vercel.json`. Corría cada 10 min y,
- * agotado el trabajo, sólo gastaba una invocación por nada.
+ * Historia: el primer barrido terminó el 2026-08-25 (2026-01 … 2026-07 en `ok`) y
+ * su cron se retiró. Nadie creó después las mensuales de ago-nov: el P&G se quedó
+ * en julio. Volvió el 2026-12-10 como cierre automático de mes: cada mes cerrado
+ * entra solo en la primera corrida nocturna del mes siguiente.
  *
- * La función NO se borra: sigue siendo el camino para reingestar un mes.
+ * Sin trabajo pendiente la corrida NO habla con HGINet: elegirMesBackfill devuelve
+ * null tras una sola lectura de pyg_ventana_control y se responde `sinTrabajo`.
+ * La ruta de /api/hgi/refresh tampoco pide token antes de despachar.
  *
- * Para reingestar UNO, a mano contra producción (no hace falta tocar el cron):
+ * :47 porque es el hueco más largo entre los crons de HGINet en esas horas:
+ * catalog (:45) arranca 2 min antes y pedidos (:55) 8 min después; una mensual
+ * tarda 15-130 s (diciembre con el cierre anual, ~200 s).
+ *
+ * Para reingestar UNO, a mano contra producción:
  *   curl -H "Authorization: Bearer $CRON_SECRET" \
  *     "https://pet-jagro.vercel.app/api/hgi/refresh?dataset=pyg_backfill&mes=2026-03"
  * `mes` fuerza esa ventana mensual y se salta la elección por cursor. La
  * sustitución de pygIngest es idempotente, así que reingestar un mes ya cargado
- * es seguro: reasigna lote y borra lo que HGINet ya no devuelve.
- *
- * Para reactivar el barrido automático (p. ej. al ampliar el horizonte por
- * debajo de PYG_MES_INICIO), devolver a `vercel.json`:
- *   { "path": "/api/hgi/refresh?dataset=pyg_backfill", "schedule": "4,14,24,34,44,54 * * * *" }
- * Esos minutos se eligieron libres a propósito: HGINet admite un solo token
- * vigente por usuario y dos crons a la vez se lo disputan.
+ * es seguro: reasigna lote, borra lo que HGINet ya no devuelve y, si la respuesta
+ * trae menos del 50 % de lo guardado, aborta sin escribir (guard mensual).
  * ══════════════════════════════════════════════════════════════════════════
  */
 export async function refreshPygBackfill(mesForzado?: string): Promise<ResultadoRefresh> {

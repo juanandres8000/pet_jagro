@@ -302,9 +302,20 @@ Junio y abril cuadran al peso con la misma lógica, así que no es un error de
 agregación. **Pendiente de explicación del contador.**
 
 **Crons** (`vercel.json`): `pyg_cuentas` diario, `pyg_dia` 3 veces al día (11, 17
-y 23 UTC; últimos 7 días, los más viejos primero), `pyg_cierres` cada 6 h. **`pyg_backfill` es TEMPORAL** — hace una ventana
-mensual por invocación y hay que retirarlo cuando termine; se reactiva añadiendo
-la entrada de vuelta para reingestar un mes concreto (`&mes=YYYY-MM`).
+y 23 UTC; últimos 7 días, los más viejos primero), `pyg_cierres` cada 6 h y
+**`pyg_backfill` cada hora de 02 a 09 UTC en el minuto :47** (`47 2-9 * * *`).
+`pyg_backfill` ya no es temporal: es el **cierre automático de mes**. Cada corrida
+ingesta UNA ventana mensual, la del mes cerrado MÁS ANTIGUO sin ventana mensual
+`ok`; sin pendientes no llama a HGINet. Sin él el P&G se quedó en julio-2026
+(ago-nov sólo tenían ventanas diarias). `&mes=YYYY-MM` fuerza un mes a mano.
+
+**Una ventana mensual purga las diarias de su mes** (paso 0, `escribirMovimiento`
+en `pygIngest.ts`): borra las líneas de ventanas diarias con fecha dentro del mes
+que la respuesta ya no trae (documentos regrabados con `id` nuevos o anulados
+después de salir de los 7 días de `pyg_dia`). Guard: si la respuesta trae menos
+del 50 % de las líneas que el mes ya tiene (o 0), aborta sin escribir y deja el
+error en `pyg_ventana_control`. Respaldo previo de ago-nov-2026 en
+`__bak_pyg_movimiento_2026_08_11`.
 
 **En local, `hgiGet` no sirve.** `hgiGetInternal` abre con `getConfig()`, que exige
 las cinco variables HGI —incluidas `HGI_USUARIO` y `HGI_CLAVE`, que viven sólo en
