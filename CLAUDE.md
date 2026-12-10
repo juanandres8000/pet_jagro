@@ -169,7 +169,8 @@ Tres cosas que **no** son cosméticas y no deben tocarse:
 
 - **El memo es obligatorio.** `neon()` hablaba HTTP y era stateless: crear un
   cliente por llamada salía gratis. postgres.js abre TCP — un pool por
-  invocación agota el pooler. Un cliente por lambda (`max: 1`).
+  invocación agota el pooler. Un cliente por lambda (pool de `MAX_CONEXIONES` = 3,
+  detrás de la cola de `conCola`; ver trampa nº 2).
 - **`prepare: false` es obligatorio.** El pooler de Supabase en modo
   *transaction* (6543) no soporta prepared statements. Sin esto los queries
   revientan con `prepared statement ... already exists`.
@@ -407,7 +408,7 @@ RLS.
 
 ### Trampas del pooler
 
-Las dos son consecuencia directa de `max: 1` + pooler en *transaction mode*. Las
+Las dos nacieron de `max: 1` + pooler en *transaction mode*. Las
 dos se manifiestan como **la ruta colgada hasta el timeout**, sin error ni log:
 en `pg_stat_activity` el backend aparece `state=active` con
 `wait_event=Client/ClientRead` — la query ya corrió y Postgres espera al cliente.
@@ -436,18 +437,32 @@ Sólo se dispara cuando la tabla **no existe todavía**: con la tabla creada el
 `hgi_ventas_mensual`. Aplicado ya en los tres stores; cualquier store nuevo debe
 copiar el patrón.
 
-**2. No paralelizar lecturas a la BD dentro de una ruta.**
-`Promise.all([readA(), readB(), readC()])` sobre el cliente `max: 1` cuelga la
-ruta. Van **en serie**:
-```ts
-const meses = await readAnio(anio);
-const mesesAnt = await readAnio(anioAnterior);
-const cartera = await carteraResumen();
-```
-Son queries rápidas sobre índice; encadenarlas no cuesta nada medible.
-`readThrough`, `/api/clientes` y `/api/gerencia` ya consultan así. El
-`Promise.all` sí es válido para llamadas **a HGINet** (ver `buildClientsSnapshot`)
-— la restricción es de la conexión a Postgres, no de la red.
+**2. Pipelining + Supavisor en modo transaction: lo resuelve la cola de `lib/pg.ts`.**
+La causa: cuando todas las conexiones del pool están ocupadas, postgres.js
+**encadena** queries en el socket de una ocupada sin esperar respuesta (hasta
+`max_pipeline` = 100), y con `prepare: false` cada query con parámetros sale como
+Parse+Describe+Flush **sin Sync**. Supavisor suelta el backend en cada
+ReadyForQuery, y lo encadenado puede quedar en un backend que espera el resto
+para siempre. Con el antiguo `max: 1` bastaban dos queries a la vez en la misma
+instancia: un `Promise.all` de lecturas, o **dos rutas atendidas por la misma
+instancia** (Fluid compute), p. ej. `/api/inicio` + `/api/rotacion`.
+
+El arreglo (`conCola` en `lib/pg.ts`): pool de 3 conexiones y un semáforo de 3
+permisos por instancia. Cada query de primer nivel y cada `sql.begin` toman un
+permiso mientras viven, así que el pool siempre tiene una conexión libre y
+**nunca encadena**. Medido por 5432 en el protocolo: antes hasta 6 queries en
+vuelo sobre un socket; ahora 1 por conexión (`tests/pg.test.ts`, opt-in con
+`PG_DB_TEST=1`).
+
+- **No** se usa `max_pipeline: 0` del driver: corta `execute` antes de
+  `onexecute`, que es lo que reserva la conexión de `sql.begin`, y la
+  transacción revienta con `UNSAFE_TRANSACTION`.
+- Dentro de un `sql.begin`, usar **siempre** `tx`. Esperar una query del `sql`
+  de fuera dentro de la transacción toma un segundo permiso; con los tres
+  tomados así, se bloquea.
+- Las lecturas en serie siguen siendo lo recomendado (son rápidas sobre índice
+  y no compiten por los 3 permisos); `Promise.all` ya no cuelga, sólo espera
+  turno. Para llamadas **a HGINet** el `Promise.all` siempre fue válido.
 
 **3. El DDL va por session mode (5432), no por el pooler (6543).**
 Crear una tabla nueva a través del pooler en transaction mode se cuelga. Aplicá
