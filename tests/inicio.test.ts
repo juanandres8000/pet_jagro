@@ -69,6 +69,21 @@ test('calcularFrescura: manda el dato más viejo y su próximo cron', () => {
   assert.equal(f.alerta, false);
 });
 
+test('calcularFrescura: inventario muestra la hora de la foto y no anuncia "siguiente"', () => {
+  const ahora = new Date('2026-12-10T00:30:00Z');
+  const f = calcularFrescura(['rotacion'], { rotacion: new Date('2026-12-09T21:33:00Z') }, { rotacion: '2,32 * * * *' }, ahora);
+  assert.equal(f.texto, 'Datos actualizados hoy, 4:33 p. m.');
+  assert.equal(f.siguiente, null);
+  // Si la más vieja es otra fuente, su cron sí se anuncia.
+  const g = calcularFrescura(
+    ['ventas', 'rotacion'],
+    { ventas: new Date('2026-12-09T17:07:00Z'), rotacion: new Date('2026-12-09T21:33:00Z') },
+    { ventas: '7 11,17,23 * * *', rotacion: '2,32 * * * *' },
+    ahora,
+  );
+  assert.equal(g.texto, 'Datos actualizados hoy, 12:07 p. m. · siguiente mañana a las 6:07 a. m.');
+});
+
 test('calcularFrescura: más de 13 h → alerta', () => {
   const ahora = new Date('2026-12-10T00:30:00Z');
   const f = calcularFrescura(['cartera'], { cartera: new Date('2026-12-09T11:00:00Z') }, { cartera: '13,43 * * * *' }, ahora);
@@ -88,6 +103,7 @@ test('calcularFrescura: sección sin fuentes no muestra nada; fuente sin fecha a
 const base: InsumosAtencion = {
   agotados: 0,
   porAgotarse: 0,
+  bodegaNombre: 'Medellín',
   cartera90: { saldo: 0, docs: 0 },
   lotesVencidos: { lotes: 0, unidades: 0, valor: 0 },
   lotesPorVencer30: { lotes: 0, unidades: 0, valor: 0 },
@@ -117,6 +133,12 @@ test('reglasAtencion: orden por urgencia y luego por peso', () => {
   assert.equal(nb(a[0].frase), '$ 350,0 M de cartera lleva más de 90 días vencida (120 documentos).');
   assert.equal(a[2].frase, '4 productos agotados siguen con venta y otros 9 se acaban en menos de 15 días.');
   assert.equal(a[5].frase, 'El P&G llega hasta julio de 2026: faltan 4 meses cerrados por cargar.');
+  // Agotados: productos de Medellín; lotes: todas las bodegas, y la frase ya no dice "bodega 01".
+  assert.equal(a[2].nota, 'Productos de la bodega Medellín; la existencia cuenta todas las bodegas.');
+  assert.equal(nb(a[1].frase), '3 lotes vencidos con existencia ($ 1,3 M a costo).');
+  assert.equal(a[1].nota, 'Todas las bodegas.');
+  assert.equal(a[4].nota, 'Todas las bodegas.');
+  assert.equal(a[0].nota, undefined);
 });
 
 test('reglasAtencion: sin agotados, los por agotarse van a "Esta semana"; P&G al día no avisa', () => {

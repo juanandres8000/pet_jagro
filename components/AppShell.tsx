@@ -246,24 +246,31 @@ export default function AppShell({
 
   return (
     <div className="flex min-h-screen bg-fondo text-texto">
-      {/* Menú lateral: md en adelante. */}
-      <aside className="sticky top-0 hidden h-screen w-60 flex-shrink-0 flex-col overflow-y-auto border-r border-borde bg-tarjeta md:flex">
-        <div className="flex items-center gap-3 px-5 py-5">
-          <Image src="/jotagro-logo.png" alt="" width={36} height={24} className="object-contain" />
-          <span className="font-display text-lg font-semibold tracking-tight text-texto">J Agro</span>
+      {/*
+        Menú lateral: md en adelante. El <aside> se estira a todo el alto de la
+        página (fondo y borde llegan siempre al fondo, también en una página más
+        alta que la ventana); el contenido va en un bloque sticky de h-screen para
+        que el menú y la cuenta sigan a la vista al desplazarse.
+      */}
+      <aside className="hidden w-60 flex-shrink-0 self-stretch border-r border-borde bg-tarjeta md:block">
+        <div className="sticky top-0 flex h-screen flex-col overflow-y-auto">
+          <div className="flex items-center gap-3 px-5 py-5">
+            <Image src="/jotagro-logo.png" alt="" width={36} height={24} className="object-contain" />
+            <span className="font-display text-lg font-semibold tracking-tight text-texto">J Agro</span>
+          </div>
+
+          <nav aria-label="Principal" className="flex-1 px-3 pb-6">
+            <div className="space-y-1">{PRINCIPALES.map(enlaceLateral)}</div>
+            <p className="mt-6 px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-texto-2">Más</p>
+            <div className="space-y-1">{MAS.map(enlaceLateral)}</div>
+          </nav>
+
+          <div className="border-t border-borde px-5 py-4">{cuenta}</div>
         </div>
-
-        <nav aria-label="Principal" className="flex-1 px-3 pb-6">
-          <div className="space-y-1">{PRINCIPALES.map(enlaceLateral)}</div>
-          <p className="mt-6 px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-texto-2">Más</p>
-          <div className="space-y-1">{MAS.map(enlaceLateral)}</div>
-        </nav>
-
-        <div className="border-t border-borde px-5 py-4">{cuenta}</div>
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
-        <header className="sticky top-0 z-30 border-b border-borde bg-fondo/95 backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-borde bg-fondo">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">

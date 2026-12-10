@@ -1,7 +1,7 @@
 /**
  * Indicador de frescura del encabezado: "Datos actualizados hoy, 7:13 p. m. ·
  * siguiente a las 11:07 p. m.". Funciones PURAS (sin BD): las lecturas viven en
- * lib/inicio/lecturas.ts y el horario sale de vercel.json, que se le pasa aquí.
+ * lib/inicio/armar.ts y el horario sale de vercel.json, que se le pasa aquí.
  *
  * Colombia es UTC-5 permanente; los crons de Vercel corren en UTC.
  */
@@ -27,6 +27,20 @@ export const FUENTES_DE: Record<Seccion, Fuente[]> = {
   descuentos: ['descuentos'],
   conciliacion: [],
 };
+
+/**
+ * Fuentes cuya próxima actualización NO se puede anunciar con certeza.
+ *
+ * `rotacion`: su marca es la hora de la última foto de existencias
+ * (rot_saldo.tomado_en), y el cron (:02 y :32) no la toma en cada corrida.
+ * refreshRotacion sólo toma la foto justo después de re-ingestar el mes en curso,
+ * y eso ocurre cuando su ventana lleva más de 6 h sin ok (elegirVentanas), si la
+ * ventana no está bloqueada (pendiente viva o reintentos agotados), si cabe en el
+ * presupuesto de la lambda y si HGINet responde. Anunciar la próxima corrida del
+ * cron como "siguiente" sería falso casi siempre, y estimar la próxima toma
+ * (≈ ok del mes + 6 h) tampoco es seguro: se muestra sólo "Datos actualizados …".
+ */
+export const SIN_SIGUIENTE: ReadonlySet<Fuente> = new Set<Fuente>(['rotacion']);
 
 // ---------------------------------------------------------------- cron ---
 
@@ -119,7 +133,8 @@ export interface Frescura {
 
 /**
  * Frescura de una sección: manda el dato MÁS VIEJO de sus fuentes, y "siguiente"
- * es la próxima corrida del cron de esa misma fuente (la que lo va a renovar).
+ * es la próxima corrida del cron de esa misma fuente (la que lo va a renovar),
+ * salvo las fuentes de SIN_SIGUIENTE, que no la anuncian.
  */
 export function calcularFrescura(
   fuentes: Fuente[],
@@ -136,7 +151,7 @@ export function calcularFrescura(
     return { texto: fuentes.length ? 'Sin fecha de actualización' : '', alerta: fuentes.length > 0, masViejo: null, horasMasViejo: null, fuenteMasVieja: null, siguiente: null };
   }
   const horas = (ahora.getTime() - viejo.t.getTime()) / 3_600_000;
-  const cron = horarios[viejo.f];
+  const cron = SIN_SIGUIENTE.has(viejo.f) ? undefined : horarios[viejo.f];
   const sig = cron ? proximaEjecucion(cron, ahora) : null;
   const diaSig = sig ? diaRelativo(sig, ahora) : null;
   const textoSig = sig ? ` · siguiente ${diaSig === 'hoy' ? '' : `${diaSig} `}a las ${horaCol(sig)}` : '';

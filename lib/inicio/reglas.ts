@@ -28,6 +28,8 @@ export interface Alerta {
   enlace: string;
   /** Desempate dentro de la misma urgencia: mayor primero (pesos o conteo). */
   peso: number;
+  /** Texto secundario: de qué bodegas sale la cifra. */
+  nota?: string;
 }
 
 export interface Tramo {
@@ -41,6 +43,12 @@ export interface InsumosAtencion {
   agotados: number | null;
   /** Cobertura < 15 días (estado 'por_agotarse'). */
   porAgotarse: number | null;
+  /**
+   * Bodega de la que salen agotados y por agotarse ("Medellín"): son los
+   * productos de esa bodega, juzgados con la existencia de la empresa (así los
+   * calcula Rotación). Los lotes, en cambio, cuentan todas las bodegas.
+   */
+  bodegaNombre: string;
   cartera90: { saldo: number; docs: number } | null;
   lotesVencidos: Tramo | null;
   lotesPorVencer30: Tramo | null;
@@ -67,6 +75,7 @@ export function reglasAtencion(i: InsumosAtencion): Alerta[] {
       href: '/rotacion',
       enlace: 'Ver inventario',
       peso: agot,
+      nota: `Productos de la bodega ${i.bodegaNombre}; la existencia cuenta todas las bodegas.`,
     });
   } else if (porAg > 0) {
     out.push({
@@ -76,6 +85,7 @@ export function reglasAtencion(i: InsumosAtencion): Alerta[] {
       href: '/rotacion',
       enlace: 'Ver inventario',
       peso: porAg,
+      nota: `Productos de la bodega ${i.bodegaNombre}; la existencia cuenta todas las bodegas.`,
     });
   }
   if (i.cartera90 && i.cartera90.saldo > 0) {
@@ -92,20 +102,22 @@ export function reglasAtencion(i: InsumosAtencion): Alerta[] {
     out.push({
       id: 'lotes-vencidos',
       urgencia: 'urgente',
-      frase: `${plural(i.lotesVencidos.lotes, 'lote vencido', 'lotes vencidos')} con existencia en bodega 01 (${formatMonto(i.lotesVencidos.valor)} a costo).`,
+      frase: `${plural(i.lotesVencidos.lotes, 'lote vencido', 'lotes vencidos')} con existencia (${formatMonto(i.lotesVencidos.valor)} a costo).`,
       href: '/rotacion',
       enlace: 'Ver vencimientos',
       peso: i.lotesVencidos.valor,
+      nota: 'Todas las bodegas.',
     });
   }
   if (i.lotesPorVencer30 && i.lotesPorVencer30.lotes > 0) {
     out.push({
       id: 'lotes-30',
       urgencia: 'semana',
-      frase: `${plural(i.lotesPorVencer30.lotes, 'lote vence', 'lotes vencen')} en los próximos 30 días en bodega 01 (${formatMonto(i.lotesPorVencer30.valor)} a costo).`,
+      frase: `${plural(i.lotesPorVencer30.lotes, 'lote vence', 'lotes vencen')} en los próximos 30 días (${formatMonto(i.lotesPorVencer30.valor)} a costo).`,
       href: '/rotacion',
       enlace: 'Ver vencimientos',
       peso: i.lotesPorVencer30.valor,
+      nota: 'Todas las bodegas.',
     });
   }
   if (i.docsVencen7 && i.docsVencen7.docs > 0) {

@@ -103,26 +103,29 @@ function VentasPorMes({ s }: { s: DatosInicio['serieAnio'] }) {
           {MESES_CORTO[Number(enCurso.mes.slice(5, 7)) - 1]} va en curso: {formatMonto(enCurso.venta)} hasta hoy. Venta neta, sin IVA.
         </p>
       )}
-      <table className="sr-only">
-        <caption>Venta neta por mes de {s.anio}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Mes</th>
-            <th scope="col">Venta</th>
-          </tr>
-        </thead>
-        <tbody>
-          {s.meses.map((m) => (
-            <tr key={m.mes}>
-              <th scope="row">
-                {MESES_CORTO[Number(m.mes.slice(5, 7)) - 1]}
-                {m.enCurso ? ' (parcial)' : ''}
-              </th>
-              <td>{m.sinDatos ? 'Sin datos' : formatPrice(m.venta)}</td>
+      {/* sr-only va en un <div>: una <table> ignora el alto de 1 px y sus filas alargaban la página bajo el menú. */}
+      <div className="sr-only">
+        <table>
+          <caption>Venta neta por mes de {s.anio}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mes</th>
+              <th scope="col">Venta</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {s.meses.map((m) => (
+              <tr key={m.mes}>
+                <th scope="row">
+                  {MESES_CORTO[Number(m.mes.slice(5, 7)) - 1]}
+                  {m.enCurso ? ' (parcial)' : ''}
+                </th>
+                <td>{m.sinDatos ? 'Sin datos' : formatPrice(m.venta)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
@@ -282,8 +285,8 @@ export default function InicioView() {
                     : `${num(d.inventario.pedidosPendientes)} pedidos pendientes`}
                 </p>
                 <p className="text-xs">
-                  Bodega {d.inventario.bodega}, {MESES_CORTO[Number(d.inventario.desde.slice(5, 7)) - 1]}–
-                  {MESES_CORTO[Number(d.inventario.hasta.slice(5, 7)) - 1]}
+                  Días en inventario de la bodega {d.inventario.bodegaNombre}, {MESES_CORTO[Number(d.inventario.desde.slice(5, 7)) - 1]}–
+                  {MESES_CORTO[Number(d.inventario.hasta.slice(5, 7)) - 1]}. Valor con la existencia de todas las bodegas.
                 </p>
               </Tarjeta>
             ) : (
@@ -303,7 +306,10 @@ export default function InicioView() {
                     <span className={`inline-flex w-fit flex-shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${CHIP[a.urgencia]}`}>
                       {ETIQUETA_URGENCIA[a.urgencia]}
                     </span>
-                    <p className="flex-1 text-sm text-texto">{a.frase}</p>
+                    <div className="flex-1">
+                      <p className="text-sm text-texto">{a.frase}</p>
+                      {a.nota && <p className="mt-0.5 text-xs text-texto-2">{a.nota}</p>}
+                    </div>
                     <Link
                       href={a.href}
                       className="inline-flex min-h-toque flex-shrink-0 items-center gap-1 rounded-campo text-sm font-medium text-verde hover:underline sm:px-2"
