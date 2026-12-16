@@ -50,6 +50,15 @@ export interface HgiProducto {
  */
 export interface ProductoDTO extends Product {
   stockPorBodega?: Record<string, number>;
+  /**
+   * Las 8 listas de precio de HGINet (Precio1..Precio8, índice 0 = lista 1).
+   * `price` sigue siendo la lista elegida en MapOptions; esto lo usa la
+   * Disponibilidad por canal (docs/DISPONIBILIDAD.md) para elegir lista sin
+   * otra llamada al ERP. Snapshots construidos antes de existir no lo traen.
+   */
+  precios?: number[];
+  /** true si el código de barras es el EAN de HGINet (no el alterno ni el código interno). */
+  tieneEan?: boolean;
 }
 
 const str = (v: unknown, def = ''): string =>
@@ -144,6 +153,8 @@ export function mapProducto(p: HgiProducto, opts: MapOptions = {}, saldo?: Saldo
     lastUpdated: parseFecha(p.FechaActualizacion),
     // Desglose por bodega para picking (sólo si hay saldo).
     stockPorBodega: saldo?.porBodega,
+    precios: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => precioDeLista(p, i)),
+    tieneEan: str(p.CodigoEAN) !== '',
   };
 }
 

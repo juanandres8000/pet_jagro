@@ -20,6 +20,7 @@ import VendedoresView from '@/components/VendedoresView';
 import ComercialView from '@/components/ComercialView';
 import DescuentosView from '@/components/DescuentosView';
 import RotacionView from '@/components/RotacionView';
+import DisponibilidadView from '@/components/DisponibilidadView';
 import ConciliadorView from '@/components/ConciliadorView';
 import type { Frescura, Seccion } from '@/lib/inicio/frescura';
 
@@ -42,6 +43,7 @@ export type Tab =
   | 'comercial'
   | 'descuentos'
   | 'rotacion'
+  | 'disponibilidad'
   | 'conciliador'
   | 'picking'
   | 'inventario'
@@ -59,6 +61,7 @@ const SECCION_DE: Record<Tab, Seccion> = {
   vendedores: 'cobros',
   composicion: 'cobros',
   rotacion: 'inventario',
+  disponibilidad: 'inventario',
   picking: 'inventario',
   inventario: 'inventario',
   catalogo: 'inventario',
@@ -133,6 +136,10 @@ const PESTANAS: Partial<Record<Seccion, Array<{ tab: Tab; label: string }>>> = {
   cobros: [
     { tab: 'cartera', label: 'Cartera' },
     { tab: 'vendedores', label: 'Vendedores' },
+  ],
+  inventario: [
+    { tab: 'rotacion', label: 'Rotación' },
+    { tab: 'disponibilidad', label: 'Disponibilidad para tiendas' },
   ],
 };
 
@@ -322,6 +329,7 @@ export default function AppShell({
             {activeTab === 'comercial' && <ComercialView />}
             {activeTab === 'descuentos' && <DescuentosView />}
             {activeTab === 'rotacion' && <RotacionView />}
+            {activeTab === 'disponibilidad' && <DisponibilidadView />}
             {activeTab === 'conciliador' && <ConciliadorView />}
             {activeTab === 'picking' && <PickingView />}
             {activeTab === 'inventario' && <InventarioView />}

@@ -357,6 +357,16 @@ Menú Compras → Rotación (`/rotacion`). Tablas `rot_*` (migración 014, RLS).
   los meses desde el inicio del periodo hasta hoy.
 - Rotación por bodega; existencia/cobertura/sugerido/estado a nivel empresa.
 
+### Disponibilidad para tiendas — docs/DISPONIBILIDAD.md
+Inventario → pestaña «Disponibilidad para tiendas» (`/disponibilidad`), junto a Rotación.
+Lo que Jotagro puede ofrecer a Kanu y Tierragro. `/api/disponibilidad` SÓLO LEE
+(`rot_saldo`, `rot_lote`, `rot_producto` y el snapshot `catalog`; nunca reconstruye).
+- Disponibles = max(0, Σ bodegas vendibles); negativos marcados, no corregidos.
+- Lista de precio y bodegas vendibles son PROVISIONALES (defaults en
+  `lib/hgi/disponibilidad/armar.ts`) hasta que Jotagro confirme.
+- El catálogo guarda ahora las 8 listas (`precios`) y `tieneEan`; snapshots viejos sólo lista 1.
+- CSV con `&formato=csv`.
+
 ### Conciliador (en construcción) — components/ConciliadorView.tsx
 Pestaña Finanzas → Conciliador con 🚧. Todos la ven con el aviso «Construcción en
 proceso: no usar aún»; se abre sólo con clave (`CONCILIADOR_CLAVE` en Vercel, por
