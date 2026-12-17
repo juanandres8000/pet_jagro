@@ -122,8 +122,9 @@ export default function ConciliadorView() {
               </p>
               {zona ? (
                 // Otra zona (multi-zona): navegación completa con <a>, no <Link>.
+                // A /conciliador/hoy: /conciliador a secas es esta misma pestaña (app/(app)/conciliador) y gana a la zona.
                 <a
-                  href="/conciliador"
+                  href="/conciliador/hoy"
                   className="mt-4 self-start rounded border border-accent bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent-dark"
                 >
                   Abrir el conciliador
