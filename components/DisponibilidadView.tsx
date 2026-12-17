@@ -59,7 +59,8 @@ const FILTROS: Array<[Filtro, string]> = [
   ['sin_barras', 'Sin código de barras real'],
 ];
 
-const SELECT = 'rounded border border-line bg-surface px-2 py-1.5 text-sm text-ink';
+// pr-9: deja sitio a la flecha global de select (globals.css); px-2 la tapaba.
+const SELECT = 'rounded border border-line bg-surface py-1.5 pl-2 pr-9 text-sm text-ink';
 const SOLO_MD = 'hidden md:table-cell';
 const SOLO_LG = 'hidden lg:table-cell';
 const PAGINA = 150;
