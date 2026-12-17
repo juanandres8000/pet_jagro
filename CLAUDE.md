@@ -124,6 +124,18 @@ Detalle a limpiar en esa migración: el quick chip "¿Pedidos para zona Norte?"
 
 ## Autenticación (Supabase Auth)
 
+### Entrada desde el panel de JumpLight
+
+Al abrir la tarjeta en admin.jumplight.co, el equipo de JumpLight entra sin contraseña: el panel firma un
+pase de 60 s y lo manda por POST a `/auth/panel`. Aquí solo está la llave pública (`lib/auth/pase.ts`,
+copia literal del repo jumplight), que no sirve para fabricar pases. La lista de quién puede entrar es
+la variable `PANEL_CORREOS` (no en el código: este repo es público). Pase inválido → `/login` normal; el login de los demás no cambia.
+Necesita `SUPABASE_SERVICE_ROLE_KEY` en Production (Sensitive, nunca `NEXT_PUBLIC_`): genera y consume un
+magic link en el servidor, sin enviar correo. Ojo: `generateLink` crea la cuenta si no existe; por eso la lista.
+Protocolo, rotación y reversa: `docs/ENTRADA-AUTOMATICA.md` del repo jumplight. Para quitarla basta borrar la ruta.
+
+### Acceso con contraseña
+
 - `middleware.ts` exige sesión en todo: páginas → `/login?next=`, `app/api/*` →
   401 JSON. Públicas: `/login`, `/auth/*` y `/api/hgi/refresh` (crons, sólo
   `CRON_SECRET` / `x-hgi-refresh-secret`).
