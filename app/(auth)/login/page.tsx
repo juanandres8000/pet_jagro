@@ -4,7 +4,7 @@ import { LoginForm } from './LoginForm';
 import { InstalarApp } from '@/components/InstalarApp';
 
 export const metadata: Metadata = {
-  title: 'Ingresar · Pet Jagro',
+  title: 'Ingresar · J Agro',
 };
 
 /** Motivos con los que /auth/callback devuelve al login. */

@@ -5,7 +5,7 @@ import { JumpLightSplit } from '@/components/jumplight/split';
 import { DefinirForm } from './DefinirForm';
 
 export const metadata: Metadata = {
-  title: 'Defina su contraseña · Pet Jagro',
+  title: 'Defina su contraseña · J Agro',
 };
 
 /**

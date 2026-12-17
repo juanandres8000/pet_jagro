@@ -6,7 +6,7 @@ import { JumpLightSplit } from '@/components/jumplight/split';
 import { CambiarForm } from './CambiarForm';
 
 export const metadata: Metadata = {
-  title: 'Cambiar contraseña · Pet Jagro',
+  title: 'Cambiar contraseña · J Agro',
 };
 
 /** Cambio de contraseña del usuario con sesión. El middleware y app/(app)/layout ya exigen sesión. */

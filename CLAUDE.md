@@ -1,4 +1,4 @@
-# Pet Jagro - Sistema de Picking
+# J Agro (repo pet_jagro) - Tablero gerencial
 
 ## Resumen
 Sistema de gestión de picking y distribución para productos veterinarios. Demo funcional para presentación comercial.
@@ -366,6 +366,16 @@ Lo que Jotagro puede ofrecer a Kanu y Tierragro. `/api/disponibilidad` SÓLO LEE
   `lib/hgi/disponibilidad/armar.ts`) hasta que Jotagro confirme.
 - El catálogo guarda ahora las 8 listas (`precios`) y `tieneEan`; snapshots viejos sólo lista 1.
 - CSV con `&formato=csv`.
+
+### Navidad (look de temporada) — lib/temporada.ts
+Del 1 al 31 de diciembre (hora de Colombia) los layouts `(app)`, `(auth)` y `cuenta`
+ponen `data-tema="navidad"` en un envoltorio sin caja (`components/Temporada.tsx`);
+el 1 de enero vuelve el look normal SOLO, sin desplegar. Mismo diseño que Liberty
+Funding: estilos bajo `[data-tema="navidad"]` al final de `app/globals.css`, arte en
+`public/navidad` (SVG de Liberty). Login: claro siempre, acento arándano, guirnalda y
+ramas; app: menú verde pino con ramas, ítem activo arándano, guirnalda en el
+encabezado y chip «Faltan N días para Navidad». `(auth)/layout` llama `connection()`
+para que la fecha se evalúe por petición y no al compilar. Para quitarlo: borrar el bloque CSS.
 
 ### Conciliador (en construcción) — components/ConciliadorView.tsx
 Pestaña Finanzas → Conciliador con 🚧. Todos la ven con el aviso «Construcción en

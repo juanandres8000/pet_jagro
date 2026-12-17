@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useUsuario } from '@/components/UsuarioContext';
+import { useTemporada } from '@/components/Temporada';
 import { InactivityCountdown } from '@/components/inactivity-guard';
 import { logout } from '@/app/(auth)/login/actions';
 import InicioView from '@/components/InicioView';
@@ -202,6 +203,8 @@ export default function AppShell({
   };
 
   const pestanas = PESTANAS[seccion];
+  // Navidad (lib/temporada.ts): chip y guirnalda; fuera de temporada, null.
+  const temporada = useTemporada();
   const masActivo = EN_MAS_MOVIL.some((i) => i.seccion === seccion);
 
   const enlaceLateral = (item: ItemNav) => {
@@ -259,7 +262,7 @@ export default function AppShell({
         alta que la ventana); el contenido va en un bloque sticky de h-screen para
         que el menú y la cuenta sigan a la vista al desplazarse.
       */}
-      <aside className="hidden w-60 flex-shrink-0 self-stretch border-r border-borde bg-tarjeta md:block">
+      <aside data-menu-lateral className="hidden w-60 flex-shrink-0 self-stretch border-r border-borde bg-tarjeta md:block">
         <div className="sticky top-0 flex h-screen flex-col overflow-y-auto">
           <div className="flex items-center gap-3 px-5 py-5">
             <Image src="/jotagro-logo.png" alt="" width={36} height={24} className="object-contain" />
@@ -272,12 +275,13 @@ export default function AppShell({
             <div className="space-y-1">{MAS.map(enlaceLateral)}</div>
           </nav>
 
+          {temporada.tema && <div data-ramas-menu aria-hidden="true" />}
           <div className="border-t border-borde px-5 py-4">{cuenta}</div>
         </div>
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
-        <header className="sticky top-0 z-30 border-b border-borde bg-fondo">
+        <header data-encabezado className="sticky top-0 z-30 border-b border-borde bg-fondo">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -288,12 +292,21 @@ export default function AppShell({
                 ) : (
                   <h1 className="font-display text-lg font-semibold tracking-tight text-texto">{TITULO[seccion]}</h1>
                 )}
+                {temporada.chip && (
+                  <span data-chip-temporada className="hidden sm:inline-flex">
+                    <svg width="12" height="12" viewBox="-10 -10 20 20" aria-hidden="true">
+                      <path d="M0-10C1-3 3-1 10 0 3 1 1 3 0 10-1 3-3 1-10 0-3-1-1-3 0-10Z" fill="#B58526" />
+                    </svg>
+                    {temporada.chip}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-2 md:hidden">
                 <InstalarApp variante="barra" />
                 <InactivityCountdown />
               </div>
             </div>
+            {temporada.tema && <span data-guirnalda aria-hidden="true" />}
             <ChipFrescura f={frescura?.[seccion]} />
           </div>
           {pestanas && (

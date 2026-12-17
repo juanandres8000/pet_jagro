@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { UsuarioProvider } from '@/components/UsuarioContext';
 import { InactivityGuard } from '@/components/inactivity-guard';
+import { EnvolturaTema, TemporadaProvider } from '@/components/Temporada';
+import { chipTemporada, hoyBogota, temaDe } from '@/lib/temporada';
 
 /**
  * Layout de toda la app autenticada (/ y /pyg). El middleware ya bloquea sin
@@ -20,9 +22,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
+  // Look de temporada (lib/temporada.ts): del 1 al 31 de diciembre, hora de Colombia.
+  const hoy = hoyBogota();
+  const tema = temaDe(hoy);
+
   return (
     <UsuarioProvider usuario={{ email: user.email ?? '', nombre: nombreDe(user.user_metadata) }}>
-      <InactivityGuard>{children}</InactivityGuard>
+      <TemporadaProvider value={{ tema, chip: chipTemporada(hoy) }}>
+        <EnvolturaTema tema={tema}>
+          <InactivityGuard>{children}</InactivityGuard>
+        </EnvolturaTema>
+      </TemporadaProvider>
     </UsuarioProvider>
   );
 }

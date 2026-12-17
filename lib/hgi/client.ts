@@ -1,7 +1,7 @@
 import { readToken, writeToken, clearToken, type StoredToken } from './tokenStore';
 
 /**
- * Cliente de la API de HGINet (ApiRest) para Pet Jagro.
+ * Cliente de la API de HGINet (ApiRest) para J Agro.
  *
  * Contrato (validado, no re-descubrir):
  *  - Auth:  GET {BASE}/Api/Autenticar/?usuario=&clave=&cod_compania=&cod_empresa=

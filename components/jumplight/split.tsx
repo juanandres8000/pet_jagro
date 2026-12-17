@@ -41,16 +41,16 @@ export function JumpLightSplit({
 }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <JumpLightBar producto="Pet Jagro" />
+      <JumpLightBar producto="J Agro" />
 
       <div className="flex flex-1 flex-col md:grid md:grid-cols-[5fr_7fr]">
         {/* Panel de marca: columna izquierda en md+, banda superior en móvil. */}
-        <section className="flex flex-col justify-between gap-8 bg-[var(--jl-panel-bg)] px-6 py-8 text-[var(--jl-panel-fg)] md:px-12 md:py-14">
+        <section data-auth-panel className="flex flex-col justify-between gap-8 bg-[var(--jl-panel-bg)] px-6 py-8 text-[var(--jl-panel-fg)] md:px-12 md:py-14">
           <div>
             <JumpLightLogo className="text-2xl" />
-            <h1 className="mt-6 text-3xl font-semibold tracking-tight md:mt-16 md:text-5xl">Pet Jagro</h1>
+            <h1 className="mt-6 text-3xl font-semibold tracking-tight md:mt-16 md:text-5xl">J Agro</h1>
             <p className="mt-3 max-w-sm text-sm text-[var(--jl-panel-muted)] md:text-base">
-              Tablero de gestión comercial y financiera de J Agro.
+              Tablero de gestión comercial, financiera y de inventario.
             </p>
           </div>
 
@@ -71,10 +71,10 @@ export function JumpLightSplit({
           </ul>
         </section>
 
-        <main className="flex flex-1 items-start justify-center px-4 py-8 md:items-center md:px-12 md:py-10">
+        <main data-auth-main className="flex flex-1 items-start justify-center px-4 py-8 md:items-center md:px-12 md:py-10">
           <div className="w-full max-w-sm">
-            <p className="jl-mono text-xs uppercase tracking-wider text-[var(--jl-muted)]">Pet Jagro · Sistema de gestión</p>
-            <div className="mt-3 rounded-lg border border-[var(--jl-border)] bg-[var(--jl-surface)] p-6 shadow-sm sm:p-8">
+            <p className="jl-mono text-xs uppercase tracking-wider text-[var(--jl-muted)]">J Agro · Sistema de gestión</p>
+            <div data-auth-card className="mt-3 rounded-lg border border-[var(--jl-border)] bg-[var(--jl-surface)] p-6 shadow-sm sm:p-8">
               <h2 className="text-xl font-semibold tracking-tight">{titulo}</h2>
               <p className="mt-1 text-sm text-[var(--jl-muted)]">{descripcion}</p>
               {children}

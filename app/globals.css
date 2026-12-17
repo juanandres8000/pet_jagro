@@ -169,3 +169,158 @@ input:focus, select:focus, textarea:focus {
   outline: 2px solid var(--jl-accent);
   outline-offset: 2px;
 }
+
+/* ── Navidad (lib/temporada.ts) ────────────────────────────────────────────
+   Del 1 al 31 de diciembre, hora de Colombia, los layouts ponen
+   data-tema="navidad" en un envoltorio sin caja; el 1 de enero desaparece solo.
+   Mismo diseño aprobado que Liberty Funding (Claude Design): pino, arándano y
+   oro sólo como decoración; tablas, formularios y cifras siguen sobre blanco.
+   Arte en public/navidad (los SVG de Liberty, sin cambios). */
+
+/* App: menú lateral verde pino claro con ramas al pie, ítem activo en arándano. */
+[data-tema="navidad"] [data-menu-lateral] {
+  background-color: #e9f1eb;
+}
+[data-tema="navidad"] [data-menu-lateral] nav a[aria-current="page"] {
+  background-color: #a3172e;
+  color: #ffffff;
+}
+[data-tema="navidad"] [data-ramas-menu] {
+  flex: 1 1 0;
+  min-height: 120px;
+  background: url("/navidad/sidebar.svg") center bottom / 100% auto no-repeat;
+  pointer-events: none;
+}
+/* Con ramas, el nav ya no empuja la cuenta al fondo: lo hacen las ramas. */
+[data-tema="navidad"] [data-menu-lateral] nav {
+  flex: 0 1 auto;
+}
+
+/* Encabezado: guirnalda con esferas entre el título y la frescura. */
+[data-tema="navidad"] [data-encabezado] {
+  background-color: #f8fbf8;
+  border-bottom-color: #d5e2d8;
+}
+[data-tema="navidad"] [data-guirnalda] {
+  display: none;
+}
+@media (min-width: 768px) {
+  [data-tema="navidad"] [data-guirnalda] {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 420px;
+    align-self: stretch;
+    min-height: 44px;
+    margin: -0.75rem 0 -0.75rem auto;
+    background: url("/navidad/garland.svg") right top / contain no-repeat;
+    pointer-events: none;
+  }
+}
+
+/* «Faltan N días para Navidad» junto al título. */
+[data-tema="navidad"] [data-chip-temporada] {
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: #fbe6e8;
+  border: 1px solid #edb5bc;
+  color: #7a1022;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Login y cuenta (.jl-login): claro siempre, acento arándano, guirnalda con
+   esferas sobre el formulario, ramas al pie del panel y acebo en la card. */
+[data-tema="navidad"] .jl-login {
+  color-scheme: light;
+  --jl-bg: #f4f7f3;
+  --jl-fg: #1e2b24;
+  --jl-surface: #ffffff;
+  --jl-border: #d5e2d8;
+  --jl-muted: #51635a;
+  --jl-accent: #a3172e;
+  --jl-accent-ink: #8e1226;
+  --jl-danger: #b42318;
+  --jl-danger-soft: #fef3f2;
+  --jl-success: #067647;
+  --jl-success-soft: #ecfdf3;
+  --jl-panel-bg: #e9f1eb;
+  --jl-panel-fg: #17422e;
+  --jl-panel-muted: #51635a;
+  --jl-panel-border: #c5d7ca;
+}
+[data-tema="navidad"] .jl-login input:focus,
+[data-tema="navidad"] .jl-login select:focus,
+[data-tema="navidad"] .jl-login textarea:focus {
+  box-shadow: 0 0 0 3px rgb(163 23 46 / 0.25);
+}
+[data-tema="navidad"] .jl-login input:-webkit-autofill,
+[data-tema="navidad"] .jl-login input:-webkit-autofill:hover,
+[data-tema="navidad"] .jl-login input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #1e2b24;
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  caret-color: #1e2b24;
+}
+/* El botón principal trae texto oscuro para el turquesa; sobre arándano, blanco. */
+[data-tema="navidad"] .jl-login button[type="submit"] {
+  color: #ffffff;
+}
+[data-tema="navidad"] .jl-login > div > header {
+  background-color: #f8fbf8;
+}
+[data-tema="navidad"] [data-auth-panel] {
+  background-image: url("/navidad/auth-boughs.svg");
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: 100% 220px;
+}
+@media (min-width: 768px) {
+  /* La lista de garantías siempre termina por encima de las ramas. */
+  [data-tema="navidad"] [data-auth-panel] {
+    padding-bottom: 232px;
+  }
+}
+@media (max-width: 767px) {
+  [data-tema="navidad"] [data-auth-panel] {
+    background-image: none;
+  }
+}
+/* Una guirnalda por baldosa, redondeada a baldosas enteras: ninguna esfera cortada. */
+[data-tema="navidad"] [data-auth-main] {
+  background-image: url("/navidad/swag-tile.svg");
+  background-position: left top;
+  background-size: auto 124px;
+  background-repeat: round no-repeat;
+  padding-top: 8.5rem;
+}
+@media (max-width: 1023px) {
+  [data-tema="navidad"] [data-auth-main] {
+    background-image: url("/navidad/swag-phone.svg"), url("/navidad/auth-boughs-phone.svg");
+    background-repeat: no-repeat, no-repeat;
+    background-position: center top, center bottom;
+    background-size: auto 124px, 390px 150px;
+    padding-bottom: 10rem;
+  }
+}
+[data-tema="navidad"] [data-auth-card] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+[data-tema="navidad"] [data-auth-card]::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 96px;
+  height: 60px;
+  background: url("/navidad/card-corner.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+[data-tema="navidad"] [data-auth-card] input {
+  background-color: #ffffff;
+}
