@@ -443,3 +443,47 @@ async function hgiGetInternal<T>(
 
   return data as T;
 }
+
+// ---- Escritura ----
+
+/** Respuesta de un POST a HGINet: el estado HTTP y el JSON tal cual (o null si no era JSON). */
+export interface HgiPostRespuesta {
+  status: number;
+  data: unknown;
+}
+
+/**
+ * POST a un recurso de HGINet con la misma sesión compartida que usa hgiGet.
+ * Reintenta UNA vez solo si HGINet dijo que el token no vale (401 o 400 vacío): en ese caso no procesó nada.
+ * Un fallo de red o un tiempo agotado NO se reintenta: el documento pudo quedar creado y lo decide quien llama.
+ */
+export async function hgiPost(
+  recurso: string,
+  metodo: string,
+  cuerpo: unknown,
+  opts: { timeoutMs?: number; isRetry?: boolean } = {},
+): Promise<HgiPostRespuesta> {
+  const cfg = getConfig();
+  const token = await getValidToken();
+  const url = `${cfg.baseUrl}/Api/${recurso}/${metodo}`;
+  const res = await fetchWithTimeout(
+    url,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(cuerpo),
+    },
+    opts.timeoutMs ?? REQ_TIMEOUT_MS,
+  );
+  if (!opts.isRetry && (res.status === 401 || (res.status === 400 && res.body.trim() === ''))) {
+    await invalidateUsedToken(token, `${res.status} en POST ${recurso}/${metodo}`);
+    return hgiPost(recurso, metodo, cuerpo, { ...opts, isRetry: true });
+  }
+  let data: unknown = null;
+  try {
+    data = res.body ? JSON.parse(res.body) : null;
+  } catch {
+    data = null;
+  }
+  return { status: res.status, data };
+}
