@@ -10,6 +10,7 @@ import { updateSession } from '@/lib/supabase/middleware';
  *  - /api/hgi/refresh: lo llaman los crons de Vercel, que no tienen sesión. Se
  *    autentica solo con CRON_SECRET (GET) o x-hgi-refresh-secret (POST); aquí
  *    no se toca.
+ *  - /api/hgi/pagos: pasarela del Conciliador, servidor a servidor, con x-conciliador-secreto.
  *  - _next/static, _next/image, favicon e imágenes estáticas: fuera del matcher.
  *  - PWA: manifest.webmanifest, sw.js y offline.html (sin datos): fuera del matcher,
  *    porque el navegador los pide sin sesión para poder instalar la app.
@@ -17,11 +18,13 @@ import { updateSession } from '@/lib/supabase/middleware';
  * Sin sesión: páginas → /login?next=<path>; APIs → 401 JSON.
  */
 const esRefreshHgi = (path: string) => path === '/api/hgi/refresh' || path.startsWith('/api/hgi/refresh/');
+/** La pasarela de pagos del Conciliador se autentica sola con su secreto (lib/hgi/pasarelaPagos.ts). */
+const esPasarelaPagos = (path: string) => path === '/api/hgi/pagos';
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // Ni siquiera se refresca sesión: los crons no traen cookies.
-  if (esRefreshHgi(pathname)) return NextResponse.next();
+  if (esRefreshHgi(pathname) || esPasarelaPagos(pathname)) return NextResponse.next();
 
   const { response, user } = await updateSession(request);
 
