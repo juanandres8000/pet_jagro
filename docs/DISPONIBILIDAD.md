@@ -16,31 +16,29 @@ link o archivo antes de cualquier integración de sistemas.
 El endpoint **sólo lee**: no reconstruye el catálogo aunque esté vencido (usa el
 snapshot que haya y muestra su fecha).
 
-## Reglas
-- **Disponibles** = `max(0, Σ saldo de las bodegas vendibles)`. Se suma por empresa y
-  luego se recorta a 0, no por bodega: un traslado a medias (−811 en la 01, +3.000 en
-  la 03) da 2.189, no 3.000.
-- **Saldo negativo**: se marca por bodega y se cuenta en el KPI (`saldosNegativosBodega`,
-  también los que no se muestran). No se corrige aquí ni en HGI.
-- **Vence** = el lote real más próximo entre los que aún no vencen (con saldo > 0). Lote
-  `'0'` = sin lote, sin fecha. Un lote que vence hoy no está vencido. Las unidades de
-  lotes vencidos se marcan aparte y **siguen contando** en Disponibles.
-- **Código de barras real** = HGINet tiene `CodigoEAN`. Si no, el catálogo usa el
-  alterno o el código interno y la vista lo marca «sin EAN en HGI».
-- Por defecto sólo productos con disponibles > 0 (`&todos=1` trae todos).
+## Reglas (Jotagro, Mariana, 22-dic-2026) — son los defaults
+- **Precio 2** para todos los canales (Kanu, Tierragro, Shopify). En HGI sólo existen
+  las listas 1 y 2 (3–8 vacías), así que la vista ofrece sólo esas dos.
+- **Sólo la bodega 01** es vendible. La 0 (temporal remisiones) y la 03 (insumos) no.
+- **Negativo en la 01 = no hay**, aunque otra bodega tenga: disponibles = max(0, saldo de
+  la 01 − vencidas), sin compensar con otras bodegas. Al publicar la regla salieron 55
+  productos que antes otra bodega compensaba (34 de la familia 033…, insumos).
+- **Lo vencido no cuenta**: las unidades de lotes con vencimiento < hoy (Colombia) se
+  restan, con tope en el saldo. Un lote que vence hoy aún no está vencido.
+- **Códigos de sistema fuera**: 999999980/981 («PRODUCTO IVA 19/5», `CODIGOS_NO_VENDIBLES`).
+- Saldo negativo: se marca por bodega y se cuenta en el KPI (`saldosNegativosBodega`),
+  no se corrige aquí ni en HGI.
+- **Vence** = el lote real más próximo entre los que aún no vencen. Lote `'0'` = el
+  producto no maneja lote (confirmado por Jotagro), sin fecha.
+- **Código de barras real** = HGINet tiene `CodigoEAN`; si no, «sin EAN en HGI».
+- Sólo productos con disponibles > 0 (`&todos=1` trae todos).
 
-## Provisional hasta que Jotagro responda
-- **Lista de precio** (1 a 8): `LISTA_PRECIO_DEFAULT = 1` en `lib/hgi/disponibilidad/armar.ts`.
-  El catálogo guarda las 8 listas en `precios` desde esta rama; un snapshot anterior sólo
-  trae la lista 1 (`price`) y la vista deshabilita las demás hasta la próxima carga.
-- **Bodegas vendibles**: `BODEGAS_VENDIBLES_DEFAULT = null` (todas, incluida la 0
-  «temporal remisiones»). No está claro si la 0 y la 03 deben contar.
-- Qué productos vende cada tienda: aún no se filtra.
-
-Cuando respondan, cambiar los defaults (o fijar un preset por canal) en `armar.ts`.
+Bodegas y lista siguen editables en la vista para uso interno; `?bodegas=todas` es
+explícito y distinto del default (con default `['01']`, confundirlos devolvía sólo la 01).
+Pendiente de Jotagro: qué productos van a cada tienda y el NIT/razón social de Kanu y Tierragro.
 
 ## API
-`GET /api/disponibilidad?bodegas=01,02|todas&lista=1..8[&todos=1][&formato=csv]`
+`GET /api/disponibilidad?bodegas=01,02|todas&lista=1..8[&todos=1][&formato=csv]` (sin parámetros: bodega 01 y Precio 2)
 (sesión obligatoria). `formato=csv` descarga el mismo listado: separador `;`, BOM UTF-8,
 enteros sin separador de miles (abre bien en Excel es-CO).
 

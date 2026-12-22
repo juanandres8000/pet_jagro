@@ -9,16 +9,27 @@
  *  - precio y código de barras: snapshot `catalog` (Productos/Obtener)
  *  - nombre y proveedor: rot_producto, con el catálogo como respaldo del nombre
  *
- * PROVISIONAL hasta que Jotagro responda: qué lista de precio va a cada canal y
- * qué bodegas cuentan como vendibles. Por eso son parámetros, con defaults
- * LISTA_PRECIO_DEFAULT y BODEGAS_VENDIBLES_DEFAULT.
+ * Reglas de Jotagro (Mariana, 22-dic-2026), que son los defaults:
+ *  - Precio 2 para todos los canales (LISTA_PRECIO_DEFAULT).
+ *  - Sólo la bodega 01 cuenta como vendible (BODEGAS_VENDIBLES_DEFAULT).
+ *  - Negativo en la 01 = no hay, aunque otra bodega tenga: max(0, saldo de la 01),
+ *    sin compensar con otras bodegas (sale solo al elegir sólo la 01).
+ *  - Las unidades de lotes vencidos no cuentan como disponibles.
+ * Bodegas y lista siguen siendo parámetros para uso interno (`?bodegas=todas`).
  */
 
-/** Lista de precio por defecto (1 = la que ya usa el catálogo). Provisional. */
-export const LISTA_PRECIO_DEFAULT = 1;
-/** Bodegas vendibles por defecto: null = todas. Provisional. */
-export const BODEGAS_VENDIBLES_DEFAULT: string[] | null = null;
+/** Precio 2 para todos los canales (Jotagro, 22-dic-2026). */
+export const LISTA_PRECIO_DEFAULT = 2;
+/** Sólo la bodega 01 es vendible (Jotagro, 22-dic-2026). null = todas. */
+export const BODEGAS_VENDIBLES_DEFAULT: string[] | null = ['01'];
 export const LISTAS_PRECIO = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+/** Listas que se ofrecen en la vista: en HGI sólo existen la 1 y la 2 (3–8 vacías). */
+export const LISTAS_OFRECIDAS = [1, 2] as const;
+/**
+ * Códigos de sistema de HGI que no son productos ("PRODUCTO IVA 19" / "IVA 5"):
+ * la rotación los deja (HGI los incluye en su informe), pero a una tienda no se ofrecen.
+ */
+export const CODIGOS_NO_VENDIBLES = new Set(['999999980', '999999981']);
 
 /** Nombres conocidos de bodega (los mismos de la Rotación). */
 export const NOMBRE_BODEGA: Record<string, string> = {
@@ -77,7 +88,7 @@ export interface FilaDisp {
   codigoBarrasReal: boolean;
   /** null si el producto no está en el catálogo o la lista no está disponible. */
   precio: number | null;
-  /** max(0, Σ saldo de las bodegas elegidas). */
+  /** max(0, Σ saldo de las bodegas elegidas − unidades vencidas). */
   disponibles: number;
   /** Σ saldo tal cual viene de HGI (puede ser negativo). */
   saldo: number;
@@ -86,7 +97,7 @@ export interface FilaDisp {
   bodegasNegativas: string[];
   /** Vencimiento más próximo entre los lotes reales con saldo > 0 aún no vencidos. */
   vencimientoProximo: string | null;
-  /** Unidades en lotes ya vencidos (vencimiento < hoy). Siguen contando en `disponibles`. */
+  /** Unidades en lotes ya vencidos (vencimiento < hoy). Ya están restadas de `disponibles`. */
   unidadesVencidas: number;
 }
 
@@ -152,12 +163,14 @@ export function armarDisponibilidad(
 
   const filas: FilaDisp[] = [];
   for (const [codigo, porBodega] of porProducto) {
+    if (CODIGOS_NO_VENDIBLES.has(codigo)) continue;
     const saldo = Object.values(porBodega).reduce((a, b) => a + b, 0);
-    const disponibles = Math.max(0, saldo);
+    const v = venc.get(codigo);
+    // Lo vencido no se vende: se resta, con tope en el saldo (nunca da negativo).
+    const disponibles = Math.max(0, saldo - (v?.vencidas ?? 0));
     if (o.soloConStock && disponibles <= 0) continue;
     const p = cat.get(codigo);
     const i = info.get(codigo);
-    const v = venc.get(codigo);
     const codigoBarras = p?.barcode ?? '';
     filas.push({
       codigo,
@@ -200,13 +213,12 @@ const celda = (v: string | number) => {
 export function aCsv(filas: FilaDisp[], lista: number): string {
   const enc = [
     'Código', 'Producto', 'Código de barras', 'Código de barras real', `Precio lista ${lista}`,
-    'Unidades disponibles', 'Vencimiento más cercano', 'Unidades vencidas', 'Saldo negativo en HGI', 'Proveedor',
+    'Unidades disponibles', 'Vencimiento más cercano', 'Unidades vencidas (no incluidas)', 'Proveedor',
   ];
   const lineas = filas.map((f) =>
     [
       f.codigo, f.nombre, f.codigoBarras, f.codigoBarrasReal ? 'Sí' : 'No', f.precio === null ? '' : Math.round(f.precio),
-      Math.round(f.disponibles), f.vencimientoProximo ?? '', Math.round(f.unidadesVencidas),
-      f.bodegasNegativas.length || f.saldo < 0 ? `Sí (${f.bodegasNegativas.join(', ') || 'total'})` : 'No', f.proveedor,
+      Math.round(f.disponibles), f.vencimientoProximo ?? '', Math.round(f.unidadesVencidas), f.proveedor,
     ].map(celda).join(';'),
   );
   return '\uFEFF' + [enc.map(celda).join(';'), ...lineas].join('\r\n') + '\r\n';
@@ -214,10 +226,12 @@ export function aCsv(filas: FilaDisp[], lista: number): string {
 
 export type Parametros = { bodegas: string[] | null; lista: number; soloConStock: boolean; formato: 'json' | 'csv' };
 
-/** ?bodegas=01,02 (vacío o `todas` = todas) · ?lista=1..8 · ?todos=1 · ?formato=csv */
+/** ?bodegas=01,02 | todas (sin parámetro = la 01) · ?lista=1..8 (sin parámetro = 2) · ?todos=1 · ?formato=csv */
 export function validarParametros(url: URL): { ok: true; p: Parametros } | { ok: false; mensaje: string } {
   const b = (url.searchParams.get('bodegas') ?? '').trim();
-  let bodegas: string[] | null = BODEGAS_VENDIBLES_DEFAULT;
+  // `todas` es explícito (null) y distinto del default: con default ['01'], confundirlos
+  // haría que «todas las bodegas» devolviera sólo la 01 sin avisar.
+  let bodegas: string[] | null = b === 'todas' ? null : BODEGAS_VENDIBLES_DEFAULT;
   if (b && b !== 'todas') {
     bodegas = b.split(',').map((x) => x.trim()).filter(Boolean);
     if (!bodegas.length || bodegas.some((x) => !/^\d{1,3}$/.test(x))) return { ok: false, mensaje: 'bodegas inválidas' };

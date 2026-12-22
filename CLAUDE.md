@@ -373,9 +373,9 @@ Menú Compras → Rotación (`/rotacion`). Tablas `rot_*` (migración 014, RLS).
 Inventario → pestaña «Disponibilidad para tiendas» (`/disponibilidad`), junto a Rotación.
 Lo que Jotagro puede ofrecer a Kanu y Tierragro. `/api/disponibilidad` SÓLO LEE
 (`rot_saldo`, `rot_lote`, `rot_producto` y el snapshot `catalog`; nunca reconstruye).
-- Disponibles = max(0, Σ bodegas vendibles); negativos marcados, no corregidos.
-- Lista de precio y bodegas vendibles son PROVISIONALES (defaults en
-  `lib/hgi/disponibilidad/armar.ts`) hasta que Jotagro confirme.
+- Reglas de Jotagro (22-dic-2026) = defaults en `lib/hgi/disponibilidad/armar.ts` y en
+  `DisponibilidadView`: Precio 2, sólo bodega 01 (negativo en la 01 = no hay), vencidos
+  restados, códigos «PRODUCTO IVA» fuera. `?bodegas=todas` es explícito, no el default.
 - El catálogo guarda ahora las 8 listas (`precios`) y `tieneEan`; snapshots viejos sólo lista 1.
 - CSV con `&formato=csv`.
 

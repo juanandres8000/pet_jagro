@@ -9,8 +9,9 @@ import { formatPrice } from '@/lib/format';
  * a las tiendas de Kanu y Tierragro, con precio, código de barras y vencimiento.
  * Todo llega resuelto de /api/disponibilidad; aquí sólo se filtra y se muestra.
  *
- * Lista de precio y bodegas vendibles son PROVISIONALES hasta que Jotagro diga
- * cuál va a cada canal: la vista lo avisa siempre.
+ * Por defecto, las reglas de Jotagro (22-dic-2026): Precio 2, sólo la bodega 01
+ * (negativo en la 01 = no hay) y sin unidades vencidas. Bodegas y lista quedan
+ * editables para uso interno; los mismos defaults viven en lib/hgi/disponibilidad/armar.ts.
  */
 
 interface Fila {
@@ -70,8 +71,9 @@ const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-CO', { dateS
 const diasHasta = (desde: string, hasta: string) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000);
 
 export default function DisponibilidadView() {
-  const [bodegas, setBodegas] = useState<string[] | null>(null); // null = todas
-  const [lista, setLista] = useState(1);
+  // Mismos defaults que la API (BODEGAS_VENDIBLES_DEFAULT, LISTA_PRECIO_DEFAULT). null = todas.
+  const [bodegas, setBodegas] = useState<string[] | null>(['01']);
+  const [lista, setLista] = useState(2);
   const [data, setData] = useState<Resp | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -161,16 +163,21 @@ export default function DisponibilidadView() {
         }
       />
 
-      <Card className="border-warn/30 bg-warn-soft p-4">
+      <Card className="p-4">
         <p className="text-sm text-ink">
-          <strong className="font-medium">Provisional.</strong> Falta que Jotagro confirme qué lista de precio va a Kanu y a
-          Tierragro y qué bodegas cuentan como vendibles. Mientras tanto: lista {lista} y{' '}
-          {bodegas === null ? 'todas las bodegas' : `bodegas ${bodegas.join(', ')}`}.
+          <strong className="font-medium">Reglas de Jotagro (22 de diciembre):</strong> Precio 2 para todos los canales y sólo
+          la bodega 01. Si un producto está en negativo en la 01, no hay, aunque otra bodega tenga. Las unidades vencidas no
+          cuentan.
+          {(lista !== 2 || bodegas === null || bodegas.join(',') !== '01') && (
+            <span className="mt-1 block text-warn">
+              Está viendo otra combinación: lista {lista} y {bodegas === null ? 'todas las bodegas' : `bodegas ${bodegas.join(', ')}`}.
+            </span>
+          )}
         </p>
       </Card>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-ink-muted">Bodegas vendibles:</span>
+        <span className="text-sm text-ink-muted">Bodegas:</span>
         {data?.bodegas.map((b) => (
           <FilterButton key={b.id} active={elegida(b.id)} onClick={() => alternar(b.id)}>
             {b.nombre}
@@ -180,7 +187,7 @@ export default function DisponibilidadView() {
         <label className="flex items-center gap-2 text-sm text-ink-muted" htmlFor="disp-lista">
           Lista de precio
           <select id="disp-lista" className={SELECT} value={lista} onChange={(e) => setLista(Number(e.target.value))}>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((l) => (
+            {[1, 2].map((l) => (
               <option key={l} value={l} disabled={!!data && !data.listasDisponibles.includes(l)}>
                 Lista {l}
                 {data && !data.listasDisponibles.includes(l) ? ' (llega con la próxima carga del catálogo)' : ''}
@@ -265,7 +272,7 @@ export default function DisponibilidadView() {
                                 Saldo negativo{f.bodegasNegativas.length ? ` en ${f.bodegasNegativas.join(', ')}` : ''}
                               </Badge>
                             )}
-                            {f.unidadesVencidas > 0 && <Badge tone="danger">{miles(f.unidadesVencidas)} u. vencidas</Badge>}
+                            {f.unidadesVencidas > 0 && <Badge tone="danger">{miles(f.unidadesVencidas)} u. vencidas, no cuentan</Badge>}
                           </div>
                         </td>
                         <td className={`tabular px-4 py-2.5 ${SOLO_MD}`}>
@@ -305,11 +312,11 @@ export default function DisponibilidadView() {
             </div>
           )}
           <p className="text-xs leading-relaxed text-ink-faint">
-            <strong className="font-medium">Disponibles</strong> = suma de la existencia de HGI en las bodegas vendibles; si da
-            negativo se muestra 0. Un saldo negativo en HGI se marca pero no se corrige aquí.{' '}
-            <strong className="font-medium">Vence</strong> = el lote real más próximo a vencer entre los que aún no vencen; los
-            lotes ya vencidos se marcan aparte y todavía cuentan en Disponibles. Los productos sin lote (lote 0 de HGI) no
-            tienen fecha. El CSV trae el mismo listado con las bodegas y la lista elegidas.
+            <strong className="font-medium">Disponibles</strong> = existencia de HGI en las bodegas elegidas (por defecto sólo la
+            01) menos las unidades de lotes vencidos; si da negativo se muestra 0 y el producto no aparece. Un saldo negativo en
+            HGI se marca pero no se corrige aquí.{' '}
+            <strong className="font-medium">Vence</strong> = el lote real más próximo a vencer entre los que aún no vencen. Los
+            productos sin lote (no manejan lote) no tienen fecha. El CSV trae el mismo listado con las bodegas y la lista elegidas.
           </p>
         </section>
       )}

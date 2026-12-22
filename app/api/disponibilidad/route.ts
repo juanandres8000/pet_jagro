@@ -13,9 +13,9 @@ export const maxDuration = 30;
  *
  *   GET /api/disponibilidad?bodegas=01,02|todas&lista=1..8[&todos=1][&formato=csv]
  *
- * Por producto: unidades disponibles (Σ saldo de las bodegas elegidas, negativo → 0
- * y marcado), precio de la lista elegida, código de barras y vencimiento más
- * cercano. Lista y bodegas son PROVISIONALES hasta que Jotagro confirme.
+ * Por producto: unidades disponibles (saldo de las bodegas elegidas menos vencidas,
+ * negativo → 0 y marcado), precio de la lista elegida, código de barras y vencimiento
+ * más cercano. Sin parámetros: reglas de Jotagro (bodega 01 y Precio 2).
  * `formato=csv` descarga el mismo listado. Sesión obligatoria (middleware.ts).
  */
 export async function GET(req: Request) {
